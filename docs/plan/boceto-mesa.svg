@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 2010" width="1080" height="2010" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Boceto de las dos mesas para la sutura de herida cutánea</title>
+  <desc id="d">Vista desde arriba. Arriba, la mesa auxiliar con gasas, cortantes, paños, instrumental y líquidos. Abajo, la mesa de Mayo con tijera, pinza de Adson, dos mosquitos, portaagujas, sutura y jeringa etiquetada.</desc>
+  <defs>
+    <linearGradient id="acero" x1="0" x2="1"><stop offset="0" stop-color="#8d9aa5"/><stop offset=".5" stop-color="#eef3f6"/><stop offset="1" stop-color="#7f8c97"/></linearGradient>
+
+    <!-- Piezas con anillas: origen en la articulación, puntas hacia arriba -->
+    <g id="mangos" fill="none" stroke-linecap="round">
+      <g stroke="#3b4954" stroke-width="15"><path d="M5 0 L-23 118"/><path d="M-5 0 L23 118"/></g>
+      <g stroke="#cfd8de" stroke-width="9"><path d="M5 0 L-23 118"/><path d="M-5 0 L23 118"/></g>
+      <g stroke="#3b4954" stroke-width="15"><ellipse cx="-31" cy="143" rx="21" ry="26"/><ellipse cx="31" cy="143" rx="21" ry="26"/></g>
+      <g stroke="#cfd8de" stroke-width="9"><ellipse cx="-31" cy="143" rx="21" ry="26"/><ellipse cx="31" cy="143" rx="21" ry="26"/></g>
+    </g>
+    <g id="cremallera"><path d="M-15 92 H15" stroke="#3b4954" stroke-width="12"/><path d="M-11 92 H11" stroke="#cfd8de" stroke-width="5" stroke-dasharray="4 3"/></g>
+    <circle id="eje" r="8" fill="#eef3f6" stroke="#3b4954" stroke-width="3"/>
+
+    <g id="tijera">
+      <use href="#mangos"/>
+      <path d="M-11 6 L-12 -70 Q-10 -112 -1 -122 L0 6 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3"/>
+      <path d="M11 6 L12 -70 Q10 -112 1 -122 L0 6 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3"/>
+      <use href="#eje"/>
+    </g>
+    <g id="porta">
+      <use href="#mangos"/><use href="#cremallera"/>
+      <path d="M-13 6 L-10 -66 Q-8 -76 -1 -76 L-1 6 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3"/>
+      <path d="M13 6 L10 -66 Q8 -76 1 -76 L1 6 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3"/>
+      <path d="M-8 -64 H8 M-8 -54 H8 M-8 -44 H8 M-9 -34 H9" stroke="#3b4954" stroke-width="2.5"/>
+      <use href="#eje"/>
+    </g>
+    <g id="mosquito">
+      <use href="#mangos"/><use href="#cremallera"/>
+      <path d="M-9 6 Q-12 -50 14 -92 L18 -88 Q0 -50 9 6 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3"/>
+      <path d="M0 4 Q-4 -48 16 -90" fill="none" stroke="#3b4954" stroke-width="2"/>
+      <use href="#eje"/>
+    </g>
+    <g id="adson">
+      <!-- Dos ramas unidas solo por abajo, abiertas hacia las puntas -->
+      <g id="rama">
+        <path d="M0 138 L-10 134 L-38 6 Q-42 -30 -26 -58 L-15 -126 L-4 -122 L-8 -114 L-15 -54 Q-26 -26 -22 6 L0 112 Z" fill="url(#acero)" stroke="#3b4954" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M-37 0 H-23 M-35 14 H-21 M-32 28 H-18 M-29 42 H-15 M-26 56 H-12" stroke="#5d6b76" stroke-width="4"/>
+      </g>
+      <use href="#rama" transform="scale(-1 1)"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="2010" fill="#f4f7f8"/>
+  <text x="540" y="66" text-anchor="middle" font-size="52" font-weight="700" fill="#12303a">Sutura de herida cutánea</text>
+  <text x="540" y="116" text-anchor="middle" font-size="35" fill="#3d5660">Las dos mesas, vistas desde arriba</text>
+
+  <!-- ================= MESA AUXILIAR ================= -->
+  <rect x="30" y="150" width="1020" height="760" rx="26" fill="#2f6f86"/>
+  <text x="56" y="202" font-size="42" font-weight="700" fill="#fff">1 · Mesa auxiliar</text>
+  <text x="1024" y="202" text-anchor="end" font-size="34" fill="#fff">se monta y se cuenta aquí</text>
+
+  <g fill="#e4f0f3" stroke="#fff" stroke-width="4">
+    <rect x="50" y="226" width="480" height="312" rx="16"/>
+    <rect x="550" y="226" width="480" height="312" rx="16"/>
+    <rect x="50" y="558" width="300" height="332" rx="16"/>
+    <rect x="370" y="558" width="360" height="332" rx="16"/>
+    <rect x="750" y="558" width="280" height="332" rx="16"/>
+  </g>
+  <g font-size="37" font-weight="700" fill="#12303a">
+    <text x="70" y="272">Gasas</text>
+    <text x="570" y="272">Cortantes</text>
+    <text x="70" y="604">Paños</text>
+    <text x="390" y="604">Instrumental</text>
+    <text x="770" y="604">Líquidos</text>
+  </g>
+
+  <!-- Gasas: dos grupos de cinco -->
+  <g id="grupo-gasas">
+    <g fill="#fff" stroke="#7d929b" stroke-width="3">
+      <rect x="86" y="300" width="130" height="130" rx="6"/><rect x="96" y="308" width="130" height="130" rx="6"/><rect x="106" y="316" width="130" height="130" rx="6"/><rect x="116" y="324" width="130" height="130" rx="6"/><rect x="126" y="332" width="130" height="130" rx="6"/>
+    </g>
+    <path d="M150 332 V462" stroke="#2476c7" stroke-width="7"/>
+  </g>
+  <use href="#grupo-gasas" x="214"/>
+  <text x="290" y="514" text-anchor="middle" font-size="33" fill="#12303a">10 con marca radiopaca</text>
+
+  <!-- Contador de agujas y bisturí opcional -->
+  <rect x="580" y="304" width="190" height="140" rx="10" fill="#d8382f" stroke="#7d1b15" stroke-width="4"/>
+  <rect x="594" y="318" width="162" height="112" rx="5" fill="#f7e9c9"/>
+  <g stroke="#b89d5e" stroke-width="3"><path d="M675 318 V430 M594 355 H756 M594 392 H756"/></g>
+  <text x="675" y="482" text-anchor="middle" font-size="33" fill="#12303a">Contador</text>
+  <text x="675" y="518" text-anchor="middle" font-size="33" fill="#12303a">de agujas</text>
+  <g stroke="#3b4954" stroke-width="4" stroke-dasharray="10 5" stroke-linejoin="round">
+    <path d="M880 446 V366 L888 352 H904 L912 366 V446 Z" fill="#dfe7eb"/>
+    <path d="M888 352 V290 L892 284 Q924 306 904 352 Z" fill="#fff"/>
+  </g>
+  <path d="M886 390 H906 M886 402 H906 M886 414 H906 M886 426 H906" stroke="#5d6b76" stroke-width="4"/>
+  <text x="896" y="482" text-anchor="middle" font-size="33" fill="#12303a">Bisturí</text>
+  <text x="896" y="518" text-anchor="middle" font-size="33" fill="#4b5d67">(opcional)</text>
+
+  <!-- Paño fenestrado -->
+  <rect x="100" y="632" width="200" height="160" rx="6" fill="#58a6bd" stroke="#24596b" stroke-width="4"/>
+  <path d="M100 685 H300 M100 739 H300 M167 632 V792 M233 632 V792" stroke="#3f8ba2" stroke-width="3"/>
+  <ellipse cx="200" cy="712" rx="34" ry="26" fill="#e4f0f3" stroke="#24596b" stroke-width="4"/>
+  <text x="200" y="834" text-anchor="middle" font-size="33" fill="#12303a">Paño con</text>
+  <text x="200" y="870" text-anchor="middle" font-size="33" fill="#12303a">abertura</text>
+
+  <!-- Hueco de recuento del instrumental -->
+  <rect x="400" y="632" width="300" height="130" rx="10" fill="none" stroke="#4b5d67" stroke-width="4" stroke-dasharray="12 9"/>
+  <text x="550" y="710" text-anchor="middle" font-size="38" font-weight="700" fill="#12303a">5 piezas</text>
+  <text x="550" y="808" text-anchor="middle" font-size="33" fill="#12303a">Se cuentan aquí</text>
+  <text x="550" y="848" text-anchor="middle" font-size="33" fill="#12303a">y pasan a la Mayo</text>
+
+  <!-- Cápsula de suero -->
+  <circle cx="890" cy="712" r="74" fill="url(#acero)" stroke="#3b4954" stroke-width="4"/>
+  <circle cx="890" cy="712" r="56" fill="#bfe3f2" stroke="#7fb3c7" stroke-width="3"/>
+  <text x="890" y="834" text-anchor="middle" font-size="33" fill="#12303a">Suero, junto</text>
+  <text x="890" y="870" text-anchor="middle" font-size="33" fill="#12303a">al borde</text>
+
+  <!-- ================= MESA DE MAYO ================= -->
+  <text x="540" y="962" text-anchor="middle" font-size="35" font-weight="600" fill="#3d5660">▼ Después, lo de uso inmediato pasa aquí</text>
+  <rect x="30" y="984" width="1020" height="790" rx="26" fill="#1f5a49"/>
+  <text x="56" y="1036" font-size="42" font-weight="700" fill="#fff">2 · Mesa de Mayo</text>
+  <text x="1024" y="1036" text-anchor="end" font-size="34" fill="#fff">▲ puntas hacia el paciente</text>
+
+  <g fill="#e3f1eb" stroke="#fff" stroke-width="4">
+    <rect x="50" y="1060" width="230" height="500" rx="16"/>
+    <rect x="290" y="1060" width="230" height="500" rx="16"/>
+    <rect x="530" y="1060" width="230" height="500" rx="16"/>
+    <rect x="770" y="1060" width="260" height="500" rx="16"/>
+    <rect x="50" y="1576" width="980" height="178" rx="16"/>
+  </g>
+  <g font-size="36" font-weight="700" fill="#12303a" text-anchor="middle">
+    <text x="165" y="1104">Corte</text>
+    <text x="405" y="1104">Disección</text>
+    <text x="645" y="1104">Hemostasia</text>
+    <text x="900" y="1104">Sutura</text>
+  </g>
+
+  <!-- Rodillo: solo bajo las piezas con anillas -->
+  <g fill="#9fd0bd" stroke="#3c8069" stroke-width="4">
+    <rect x="62" y="1356" width="206" height="42" rx="21"/>
+    <rect x="542" y="1356" width="206" height="42" rx="21"/>
+    <rect x="782" y="1356" width="124" height="42" rx="21"/>
+  </g>
+
+  <use href="#tijera" transform="translate(165 1262)"/>
+  <use href="#adson" transform="translate(405 1270)"/>
+  <use href="#mosquito" transform="translate(589 1262) scale(.76 1)"/>
+  <use href="#mosquito" transform="translate(701 1262) scale(.76 1)"/>
+  <use href="#porta" transform="translate(844 1262)"/>
+
+  <!-- Sobre de sutura -->
+  <rect x="922" y="1190" width="92" height="140" rx="8" fill="#fffdf4" stroke="#6a7c86" stroke-width="4"/>
+  <rect x="922" y="1190" width="92" height="34" rx="8" fill="#3f7fbf"/>
+  <path d="M940 1284 Q944 1238 976 1240 Q998 1244 1002 1278 Q986 1256 972 1254 Q954 1254 948 1284 Z" fill="#3b4954"/>
+  <path d="M944 1284 C940 1322 966 1318 966 1300 C966 1284 990 1288 988 1304 C986 1318 998 1320 1004 1312" fill="none" stroke="#2456a8" stroke-width="4"/>
+
+  <g font-size="33" fill="#12303a" text-anchor="middle">
+    <text x="165" y="1484">Tijera de</text><text x="165" y="1522">Mayo recta</text>
+    <text x="405" y="1484">Adson con</text><text x="405" y="1522">dientes</text>
+    <text x="645" y="1484">2 mosquitos</text><text x="645" y="1522">(opcionales)</text>
+    <text x="900" y="1484">Portaagujas</text><text x="900" y="1522">y sutura</text>
+  </g>
+
+  <!-- Zona inferior: jeringa -->
+  <text x="70" y="1622" font-size="36" font-weight="700" fill="#12303a">Primer uso</text>
+  <text x="70" y="1670" font-size="33" fill="#12303a">Jeringa con etiqueta;</text>
+  <text x="70" y="1710" font-size="33" fill="#12303a">luego, a la auxiliar</text>
+  <g stroke="#3b4954" stroke-width="4">
+    <path d="M500 1640 V1690 M500 1665 H560" fill="none" stroke-width="9"/>
+    <rect x="560" y="1636" width="230" height="58" rx="8" fill="#fff"/>
+    <rect x="600" y="1642" width="140" height="46" fill="#ffd84d" stroke="none"/>
+    <path d="M790 1652 H816 V1678 H790 Z" fill="#cfd8de"/>
+    <path d="M816 1665 H950" fill="none"/>
+  </g>
+  <text x="670" y="1676" text-anchor="middle" font-size="32" font-weight="700" fill="#12303a">Etiqueta</text>
+
+  <text x="540" y="1818" text-anchor="middle" font-size="35" font-weight="600" fill="#3d5660">▼ Quien instrumenta</text>
+
+  <!-- ================= PIE ================= -->
+  <rect x="30" y="1842" width="1020" height="142" rx="20" fill="#12303a"/>
+  <text x="540" y="1900" text-anchor="middle" font-size="37" font-weight="700" fill="#fff">Recuento: 10 gasas · 2 agujas · 5 instrumentos</text>
+  <text x="540" y="1954" text-anchor="middle" font-size="33" fill="#d5e5ea">Sin mosquitos, 3 instrumentos. Cada hospital tiene su forma</text>
+</svg>

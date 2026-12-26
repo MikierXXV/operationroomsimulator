@@ -5,7 +5,11 @@ import {
   CAMERA,
   distanceToFootprint,
   contentBounds,
+  encuadrar,
   framingPoints,
+  INSTRUMENT_SCALE,
+  reservasHud,
+  separarRotulos,
   INTERACTION,
   occlusionReachZ,
   POOL,
@@ -286,6 +290,42 @@ describe('layout · rejilla del pool', () => {
 
   it('mirar exige más puntería que coger', () => {
     expect(INTERACTION.inspectRadius).toBeLessThan(INTERACTION.grabRadius);
+  });
+});
+
+describe('layout · las piezas crecen al encajar en la ventana', () => {
+  /** Píxeles por unidad de tangente: proporcional a lo que mide una pieza en pantalla. */
+  const px = (h: number, fov: number) => h / 2 / Math.tan((fov * Math.PI) / 360);
+
+  it.each([
+    [1366, 768],
+    [1920, 1080],
+    [844, 390],
+    [667, 375],
+  ])('a %i×%i crecen un 30 %% o más, con y sin manos el encuadre cabe', (w, h) => {
+    const raton = encuadrar(w, h, reservasHud(w, h, false, false));
+    // Antes: fov base (46°) en los cuatro tamaños y escala 1,25.
+    const crece = (px(h, raton.fov) * INSTRUMENT_SCALE) / (px(h, CAMERA.baseFovDeg) * 1.25);
+    expect(crece).toBeGreaterThanOrEqual(1.3);
+    expect(raton.recortado).toBe(false);
+    expect(encuadrar(w, h, reservasHud(w, h, true, false)).recortado).toBe(false);
+  });
+
+  it('en vertical sigue sin caber, y se avisa de girar', () => {
+    expect(encuadrar(375, 667, reservasHud(375, 667, false, true)).recortado).toBe(true);
+  });
+
+  it('separa rótulos que piden el mismo sitio sin sacarlos del hueco', () => {
+    const rotulo = { x: 100, y: 100, w: 80, h: 30 };
+    const limite = { minX: 0, maxX: 400, minZ: 50, maxZ: 300 };
+    const sitios = separarRotulos([rotulo, rotulo, rotulo, rotulo], limite);
+    for (let i = 0; i < sitios.length; i++) {
+      for (let j = i + 1; j < sitios.length; j++) {
+        const pisa =
+          Math.abs(sitios[i].x - sitios[j].x) < rotulo.w && Math.abs(sitios[i].y - sitios[j].y) < rotulo.h;
+        expect(pisa, `rótulos ${i} y ${j}`).toBe(false);
+      }
+    }
   });
 });
 

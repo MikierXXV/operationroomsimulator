@@ -3,6 +3,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Instrument, Pointer } from '../types/contracts';
 import { InstrumentFactory } from '../scene/InstrumentFactory';
 
+/** Cuánto acerca o aleja cada pulsación de + o −. */
+const PASO_ZOOM = 1.3;
+
 /**
  * Visor modal de cercanía: muestra un instrumento en grande con su propio
  * mini-renderer three.js. Gira solo y se puede arrastrar para rotarlo. Reutiliza
@@ -31,6 +34,8 @@ export class InstrumentInspector {
   private lastX = 0;
   private lastY = 0;
   private velY = 0.01; // auto-rotación
+  private zoom = 1;
+  private zoomBtns: HTMLElement[] = [];
   private rafId = 0;
   private onClose: () => void;
   /** Última posición de cada mano que está girando, en coordenadas normalizadas. */
@@ -65,6 +70,10 @@ export class InstrumentInspector {
       <div class="inspector-panel">
         <button class="inspector-close" aria-label="Cerrar">✕</button>
         <canvas class="inspector-canvas"></canvas>
+        <div class="inspector-zoom">
+          <button type="button" data-zoom="-1" aria-label="Alejar">−</button>
+          <button type="button" data-zoom="1" aria-label="Acercar">+</button>
+        </div>
         <div class="inspector-name"></div>
         <div class="inspector-desc"></div>
         <div class="inspector-hint">Arrastra para girar</div>
@@ -102,22 +111,55 @@ export class InstrumentInspector {
       if (e.target === this.overlay) this.close(); // clic en el fondo cierra
     });
 
-    // Arrastre para girar.
+    // Acercar y alejar: botones, rueda y (abajo) dos dedos.
+    this.zoomBtns = [...this.overlay.querySelectorAll<HTMLElement>('.inspector-zoom button')];
+    for (const b of this.zoomBtns) b.onclick = () => this.zoomPor(PASO_ZOOM ** Number(b.dataset.zoom));
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.zoomPor(Math.exp(-e.deltaY * 0.0015));
+      },
+      { passive: false },
+    );
+
+    // Un dedo gira; dos, acercan o alejan según se separen o se junten.
+    const dedos = new Map<number, { x: number; y: number }>();
+    const separacion = (): number => {
+      const [a, b] = [...dedos.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     this.canvas.addEventListener('pointerdown', (e) => {
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragging = true;
       this.lastX = e.clientX;
       this.lastY = e.clientY;
       this.canvas.setPointerCapture(e.pointerId);
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
+      if (!dedos.has(e.pointerId)) return;
+      const antes = dedos.size === 2 ? separacion() : 0;
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (dedos.size === 2) {
+        if (antes > 0) this.zoomPor(separacion() / antes);
+        return;
+      }
       const dx = e.clientX - this.lastX;
       const dy = e.clientY - this.lastY;
       this.lastX = e.clientX;
       this.lastY = e.clientY;
       this.rotateBy(dx, dy);
     });
-    const endDrag = () => { this.dragging = false; };
+    const endDrag = (e: PointerEvent): void => {
+      dedos.delete(e.pointerId);
+      // Al levantar uno de dos, el que queda sigue girando sin dar un salto.
+      const [queda] = dedos.values();
+      if (queda) {
+        this.lastX = queda.x;
+        this.lastY = queda.y;
+      }
+      this.dragging = dedos.size > 0;
+    };
     this.canvas.addEventListener('pointerup', endDrag);
     this.canvas.addEventListener('pointercancel', endDrag);
 
@@ -163,6 +205,12 @@ export class InstrumentInspector {
         this.handCursor.style.left = `${p.x * window.innerWidth}px`;
         this.handCursor.style.top = `${p.y * window.innerHeight}px`;
         this.handCursor.classList.toggle('pinching', p.isPinching);
+      }
+
+      const boton = this.zoomBtns.find((b) => this.isInside(b, p.x, p.y));
+      if (boton && p.isPinching && !antes) {
+        this.zoomPor(PASO_ZOOM ** Number(boton.dataset.zoom));
+        continue;
       }
 
       const sobreCerrar = this.isInside(this.closeBtn, p.x, p.y);
@@ -211,6 +259,10 @@ export class InstrumentInspector {
     this.velY = dx * 0.01;
   }
 
+  private zoomPor(factor: number): void {
+    this.zoom = Math.max(0.6, Math.min(3, this.zoom * factor));
+  }
+
   isOpen(): boolean {
     return this.open_;
   }
@@ -220,6 +272,7 @@ export class InstrumentInspector {
     this.pivot.clear();
     this.pivot.rotation.set(0.2, 0, 0);
     this.velY = 0.01;
+    this.zoom = 1;
 
     // Anclado por el CENTRO y no por la base: aquí el modelo gira sobre sí mismo, y anclado por la
     // base el pivote caería en un extremo y la pieza bailaría en lugar de girar.
@@ -248,7 +301,7 @@ export class InstrumentInspector {
     this.hintEl.textContent =
       mode === 'hands'
         ? '🤏 Pellizca sobre el instrumento y arrastra para girarlo'
-        : 'Arrastra para girar · Esc para cerrar';
+        : 'Arrastra para girar · rueda o dos dedos para acercar · Esc para cerrar';
   }
 
   close(): void {
@@ -286,7 +339,7 @@ export class InstrumentInspector {
       box.getCenter(center);
       // Recentra restando el centro (en espacio del pivot, aprox).
       const maxDim = Math.max(size.x, size.y, size.z) || 0.2;
-      this.camera.position.z = maxDim * 2.2 + 0.05;
+      this.camera.position.z = (maxDim * 2.2 + 0.05) / this.zoom;
       this.camera.lookAt(center);
     }
 

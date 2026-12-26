@@ -10,7 +10,9 @@ import {
   CAMERA,
   CONSULTA_PANEL_ABAJO,
   contentBounds,
-  framingPoints,
+  encuadrar,
+  reservasHud,
+  separarRotulos,
   HAND_LENGTH,
   PALMA_SOBRE_MANO,
   INTERACTION,
@@ -87,6 +89,13 @@ export class SceneManager implements ISceneApi {
   private labelText = '';
   /** Nombres legibles por id, para la etiqueta: la escena no tiene acceso al catálogo. */
   private instrumentNames = new Map<string, string>();
+  /** Rótulos de todas las piezas (botón «Nombres»), en DOM encima del lienzo. */
+  private capaRotulos: HTMLElement | null = null;
+  private rotulos = new Map<string, HTMLElement>();
+  private firmaRotulos = '';
+  private nombresVisibles = false;
+  /** ¿Se juega con las manos? Cambia lo que la interfaz tapa. */
+  private manos = false;
 
   private zoneHighlights = new Map<BinZone, THREE.Mesh>();
   /**
@@ -151,6 +160,9 @@ export class SceneManager implements ISceneApi {
     this.buildLamp();
     this.buildTable();
     this.buildBin('tray');
+    this.capaRotulos = document.createElement('div');
+    this.capaRotulos.className = 'rotulos';
+    canvas.parentElement?.appendChild(this.capaRotulos);
     this.resize();
 
     // Las garantías del layout, comprobadas al arrancar en desarrollo. Si alguien mueve una
@@ -699,6 +711,7 @@ export class SceneManager implements ISceneApi {
   layoutInstruments(instruments: Instrument[]): void {
     this.clearInstruments();
     this.hoveredId = null;
+    this.borrarRotulos();
     this.cells = { tray: new Array(zoneCapacity('tray')).fill(null) };
 
     this.instrumentNames = new Map(instruments.map((i) => [i.id, i.name]));
@@ -826,7 +839,8 @@ export class SceneManager implements ISceneApi {
    */
   private mostrarEtiqueta(instrumentId: string | null): void {
     const slot = instrumentId ? this.slots.get(instrumentId) : undefined;
-    if (!slot || !instrumentId) {
+    // Con todos los nombres a la vista, el flotante sobraría encima del suyo.
+    if (!slot || !instrumentId || this.nombresVisibles) {
       if (this.label) this.label.visible = false;
       return;
     }
@@ -1208,6 +1222,7 @@ export class SceneManager implements ISceneApi {
       }
     }
     this.renderer.render(this.scene, this.camera);
+    this.pintarRotulos();
   }
 
   pulseInstrument(instrumentId: string): void {
@@ -1225,54 +1240,84 @@ export class SceneManager implements ISceneApi {
   }
 
   /**
-   * Abre el campo de visión lo justo para que TODA el área jugable siga en cuadro.
+   * Encaja el área jugable en el hueco que deja la interfaz: ver `encuadrar()` en `layout.ts`.
    *
-   * La geometría está calculada para una pantalla 16:9, que es donde encaja con el fov base. En una
-   * más cuadrada, 4:3, el encuadre se estrecha y la bandeja se saldría por la izquierda. En vez de
-   * recolocar las zonas según la ventana —lo que rompería las garantías de no-ocultación, que
-   * dependen justamente de las posiciones— se abre el ángulo, que no mueve nada de sitio.
-   *
-   * El panel del HUD entra en la cuenta: la franja derecha que ocupa se descuenta del espacio
-   * disponible, así que «el contenido no queda debajo del panel» pasa de ajuste a ojo a resultado
-   * calculado. Cuando el panel baja a la franja inferior esa reserva desaparece, y de saber cuándo
-   * ocurre se encarga `CONSULTA_PANEL_ABAJO`, que es la MISMA consulta que aplica el CSS.
-   *
-   * Si ni abriendo hasta el tope cabe todo, se anota en `encuadreRecortado`. Eso no se puede
-   * arreglar con más ángulo —la mesa mide 3,2 m y una pantalla vertical no tiene dónde ponerla— así
-   * que quien lo consulte pide girar el dispositivo.
+   * Si ni con el ángulo al tope cabe todo, se anota en `encuadreRecortado` y quien lo consulte pide
+   * girar el dispositivo.
    */
   private fitCamera(): void {
-    const camPos = new THREE.Vector3(...CAMERA.position);
-    const fwd = new THREE.Vector3(...CAMERA.target).sub(camPos).normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // La MISMA consulta que aplica el CSS para bajar el panel.
     const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
-    const reservaPanel = panelAbajo ? 0 : CAMERA.hudReserveX;
-    const limDer = 1 - 2 * (reservaPanel + CAMERA.margin);
-    const limIzq = 1 - 2 * CAMERA.margin;
-    const limArr = 1 - 2 * CAMERA.topReserve;
-    const limAbj = 1 - 2 * CAMERA.margin;
+    const e = encuadrar(w, h, reservasHud(w, h, this.manos, panelAbajo));
+    this.camera.fov = e.fov;
+    this.camera.setViewOffset(w, h, e.offsetX, e.offsetY, w, h);
+    this.encuadreRecortado = e.recortado;
+  }
 
-    const v = new THREE.Vector3();
-    let tan = Math.tan((CAMERA.baseFovDeg * Math.PI) / 360);
-    for (const p of framingPoints()) {
-      v.set(p.x, SURFACE_Y, p.z).sub(camPos);
-      const d = v.dot(fwd);
-      if (d <= 0.01) continue;
-      const wc = v.dot(right) / d;
-      const hc = v.dot(up) / d;
-      // Cada punto impone una tangente mínima; se toma la mayor de todas.
-      tan = Math.max(tan, (wc > 0 ? wc / limDer : -wc / limIzq) / this.camera.aspect);
-      tan = Math.max(tan, hc > 0 ? hc / limArr : -hc / limAbj);
+  /** Con las manos la barra es más alta y sale el cartel de gestos: hay que reencuadrar. */
+  setModoManos(manos: boolean): void {
+    if (manos === this.manos) return;
+    this.manos = manos;
+    this.fitCamera();
+  }
+
+  /** Muestra u oculta el nombre de todas las piezas. */
+  setNombres(visibles: boolean): void {
+    this.nombresVisibles = visibles;
+    if (this.label && visibles) this.label.visible = false;
+    if (!visibles) this.borrarRotulos();
+  }
+
+  private borrarRotulos(): void {
+    this.capaRotulos?.replaceChildren();
+    this.rotulos.clear();
+    this.firmaRotulos = '';
+  }
+
+  /** Recoloca los rótulos, solo cuando algo se ha movido. */
+  private pintarRotulos(): void {
+    if (!this.nombresVisibles || !this.capaRotulos) return;
+    if (this.introActivo || this.slots.size === 0) {
+      if (this.rotulos.size) this.borrarRotulos();
+      return;
     }
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const v = new THREE.Vector3();
+    const piezas = [...this.slots].map(([id, slot]) => {
+      v.copy(slot.group.position).project(this.camera);
+      return { id, x: Math.round((v.x * 0.5 + 0.5) * w), y: Math.round((-v.y * 0.5 + 0.5) * h) };
+    });
+    const firma = `${w}x${h}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.x},${p.y}`).join(';')}`;
+    if (firma === this.firmaRotulos) return;
+    this.firmaRotulos = firma;
 
-    const fov = (2 * Math.atan(tan) * 180) / Math.PI;
-    this.camera.fov = Math.min(CAMERA.maxFovDeg, Math.max(CAMERA.baseFovDeg, fov));
-    this.camera.updateProjectionMatrix();
-
-    // Un pelín de holgura: pedía 62,0001 grados y decir que no cabe sería quisquilloso.
-    this.encuadreRecortado = fov > CAMERA.maxFovDeg + 0.01;
+    for (const [id, nodo] of this.rotulos) {
+      if (this.slots.has(id)) continue;
+      nodo.remove();
+      this.rotulos.delete(id);
+    }
+    const cajas = piezas.map((p) => {
+      let nodo = this.rotulos.get(p.id);
+      if (!nodo) {
+        nodo = document.createElement('span');
+        nodo.className = 'rotulo';
+        nodo.textContent = this.instrumentNames.get(p.id) ?? p.id;
+        this.capaRotulos!.appendChild(nodo);
+        this.rotulos.set(p.id, nodo);
+      }
+      nodo.classList.toggle('senalado', p.id === this.hoveredId);
+      return { x: p.x, y: p.y + 4, w: nodo.offsetWidth, h: nodo.offsetHeight };
+    });
+    const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
+    const m = reservasHud(w, h, this.manos, panelAbajo);
+    const sitios = separarRotulos(cajas, { minX: 4, maxX: w - m.der, minZ: m.arriba, maxZ: h - 4 });
+    piezas.forEach((p, i) => {
+      const nodo = this.rotulos.get(p.id)!;
+      nodo.style.transform = `translate(${Math.round(sitios[i].x - cajas[i].w / 2)}px, ${Math.round(sitios[i].y)}px)`;
+    });
   }
 
   /**
@@ -1381,6 +1426,7 @@ export class SceneManager implements ISceneApi {
    * dieciséis instrumentos se quedaban detrás del menú, en una partida que ya no existía.
    */
   clearInstruments(): void {
+    this.borrarRotulos();
     /*
      * Además de sacarlos de la escena hay que LIBERAR geometrías y materiales.
      *

@@ -104,7 +104,7 @@ export const TRAY = {
  * único y no una tabla nueva para que la proporción ENTRE instrumentos —la hoja pequeña, la sierra
  * grande— se mantenga tal cual.
  */
-export const INSTRUMENT_SCALE = 1.25;
+export const INSTRUMENT_SCALE = 1.35;
 
 /**
  * Largo del guante 3D sobre la mesa, de muñeca a yema del índice.
@@ -223,6 +223,8 @@ export const CAMERA = {
    * pide girar el dispositivo en lugar de dejar jugar con media mesa invisible.
    */
   maxFovDeg: 62,
+  /** Tope por abajo: en ventanas anchas el ángulo se CIERRA para que las piezas salgan grandes. */
+  minFovDeg: 24,
   /** Fracción del ancho que ocupa el panel del HUD por la derecha. */
   hudReserveX: 0.3,
   topReserve: 0.09,
@@ -423,6 +425,129 @@ export function framingPoints(): { x: number; z: number }[] {
     );
   }
   return puntos;
+}
+
+/** Con esta altura o menos (un móvil tumbado) el panel se estrecha. Igual que en `styles.css`. */
+export const ALTO_BAJO_PX = 500;
+
+export interface Margenes {
+  izq: number;
+  der: number;
+  arriba: number;
+  abajo: number;
+}
+
+/**
+ * Píxeles que la interfaz se queda en cada borde. Son las medidas de `styles.css`: panel
+ * (`min(320px, 30vw)`, o `min(240px, 27vw)` en pantalla baja), barra superior y, con las manos, el
+ * cartel de gestos. La webcam no cuenta: va en la columna del panel, debajo de él.
+ */
+export function reservasHud(w: number, h: number, manos: boolean, panelAbajo: boolean): Margenes {
+  const bajo = h <= ALTO_BAJO_PX;
+  const panel = bajo ? Math.min(240, 0.27 * w) + 8 : Math.min(320, 0.3 * w) + 20;
+  return {
+    izq: 8,
+    der: panelAbajo ? 8 : panel + 8,
+    arriba: bajo ? 56 : manos ? 68 : 56,
+    abajo: manos ? (bajo ? 52 : 62) : 8,
+  };
+}
+
+export interface Encuadre {
+  fov: number;
+  /** Desplazamiento de la vista en píxeles (`camera.setViewOffset`). */
+  offsetX: number;
+  offsetY: number;
+  /** Cierto si no cabe ni con el ángulo al máximo. */
+  recortado: boolean;
+}
+
+/**
+ * Ángulo y desplazamiento para que el área jugable llene el hueco que deja la interfaz.
+ *
+ * La cámara no se mueve: solo se cierra el ángulo y se corre la vista, así que ni la perspectiva ni
+ * las garantías de ocultación cambian.
+ */
+export function encuadrar(w: number, h: number, m: Margenes): Encuadre {
+  const [cx, cy, cz] = CAMERA.position;
+  const [tx, ty, tz] = CAMERA.target;
+  const largo = Math.hypot(tx - cx, ty - cy, tz - cz);
+  const f = [(tx - cx) / largo, (ty - cy) / largo, (tz - cz) / largo];
+  const plano = Math.hypot(f[0], f[2]);
+  const r = [-f[2] / plano, 0, f[0] / plano];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of framingPoints()) {
+    const v = [p.x - cx, SURFACE_Y - cy, p.z - cz];
+    const d = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+    if (d <= 0.01) continue;
+    const x = (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / d;
+    const y = (v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) / d;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+
+  const libreW = Math.max(1, w - m.izq - m.der);
+  const libreH = Math.max(1, h - m.arriba - m.abajo);
+  const escala = Math.min(libreW / (maxX - minX), libreH / (maxY - minY));
+  const pedido = (2 * Math.atan(h / 2 / escala) * 180) / Math.PI;
+  const fov = Math.min(CAMERA.maxFovDeg, Math.max(CAMERA.minFovDeg, pedido));
+  // Píxeles por unidad de tangente con el ángulo que de verdad se usa.
+  const px = h / 2 / Math.tan((fov * Math.PI) / 360);
+  return {
+    fov,
+    offsetX: w / 2 + ((minX + maxX) / 2) * px - (m.izq + libreW / 2),
+    offsetY: h / 2 - ((minY + maxY) / 2) * px - (m.arriba + libreH / 2),
+    recortado: pedido > CAMERA.maxFovDeg + 0.01,
+  };
+}
+
+export interface Rotulo {
+  /** Centro horizontal y borde superior deseados, en píxeles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Recoloca rótulos para que no se pisen: cada uno se queda en el sitio libre más próximo al que
+ * pedía, probando primero en vertical y luego a los lados.
+ */
+export function separarRotulos(rotulos: Rotulo[], limite: Rect): { x: number; y: number }[] {
+  const puestos: Rotulo[] = [];
+  const salida = rotulos.map((r) => ({ x: r.x, y: r.y }));
+  const orden = rotulos.map((_, i) => i).sort((a, b) => rotulos[a].y - rotulos[b].y || rotulos[a].x - rotulos[b].x);
+  for (const i of orden) {
+    const r = rotulos[i];
+    let mejor: Rotulo | null = null;
+    let coste = Infinity;
+    for (let dy = -10; dy <= 10; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = Math.min(limite.maxX - r.w / 2, Math.max(limite.minX + r.w / 2, r.x + (dx * r.w) / 4));
+        const y = Math.min(limite.maxZ - r.h, Math.max(limite.minZ, r.y + (dy * r.h) / 2));
+        const c = Math.hypot(x - r.x, (y - r.y) * 1.5);
+        if (c >= coste) continue;
+        const pisa = puestos.some(
+          (p) => Math.abs(p.x - x) < (p.w + r.w) / 2 + 2 && y < p.y + p.h + 1 && p.y < y + r.h + 1,
+        );
+        if (!pisa) {
+          mejor = { x, y, w: r.w, h: r.h };
+          coste = c;
+        }
+      }
+    }
+    const fin = mejor ?? r;
+    puestos.push(fin);
+    salida[i] = { x: fin.x, y: fin.y };
+  }
+  return salida;
 }
 
 /**

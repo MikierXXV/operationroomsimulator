@@ -87,6 +87,7 @@ const hud = new Hud(hudRoot, (id) => engine.getInstrument(id), {
    * llegaba a aparecer.
    */
   onToggleInput: (mode) => input.setMode(mode),
+  onToggleNombres: (visibles) => scene.setNombres(visibles),
   onInspectInstrument: (id) => openInspector(id),
   getElapsedMs: () => engine.getElapsedMs(),
   getProgress: (id) => progress.get(id),
@@ -199,6 +200,7 @@ function modoDe(status: InputStatus): 'hands' | 'mouse' {
 function aplicarModo(mode: 'hands' | 'mouse'): void {
   // La pista y el cartel del visor dependen del modo: los gestos de mano no son los del ratón.
   inspector.setInputMode(mode);
+  scene.setModoManos(mode === 'hands');
   // Con el ratón, el cursor de mano tiene que desaparecer; si no, se queda clavado en pantalla.
   if (mode === 'mouse') handUi.reposo();
 }

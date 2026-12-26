@@ -104,7 +104,7 @@ export interface Instrument {
    */
   glbRotation?: [number, number, number];
   /**
-   * Longitud en metros a la que escalar el GLB, si la del modelo procedural no sirve.
+   * Largo REAL de la pieza en metros. En la mesa se multiplica por `INSTRUMENT_SCALE`, como todo.
    *
    * Por omisión se hereda la del procedural al que sustituye, que ya está pensada para esa pieza.
    */
@@ -260,6 +260,8 @@ export interface HudCallbacks {
   /** Saltar al siguiente nivel. El HUD solo lo ofrece si `getNextOperation` devuelve algo. */
   onNextLevel(): void;
   onToggleInput(mode: 'hands' | 'mouse'): void;
+  /** Mostrar u ocultar los nombres de todas las piezas de la mesa. */
+  onToggleNombres(visibles: boolean): void;
   /**
    * Abrir el visor de cercanía de un instrumento.
    *

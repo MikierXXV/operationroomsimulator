@@ -194,7 +194,7 @@ html, body {
    progresión, y hay que poder leerlo antes que el nombre. */
 .hud-nivel {
   flex: none;
-  font-size: 10px !important;
+  font-size: 12px !important;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -209,7 +209,7 @@ html, body {
 /* ---- Historial de intentos ----
    Plegado: son hasta diez filas por nivel y desplegadas dejarían el menú ilegible. Pero tiene que
    estar, porque es lo que hace que fallar y salir al menú deje constancia. */
-.hud-historial { font-size: 11px; color: var(--text-dim); padding-left: 4px; }
+.hud-historial { font-size: 12px; color: var(--text-dim); padding-left: 4px; }
 .hud-historial summary { cursor: pointer; padding: 2px 0; }
 .hud-historial summary:hover { color: var(--text); }
 .hud-historial-tabla { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; }
@@ -317,6 +317,57 @@ html, body {
 .hud-credit-row { margin-top: 6px; }
 .hud-credit-row a { color: var(--accent); text-decoration: none; }
 .hud-credit-row a:hover { text-decoration: underline; }
+
+/* ---- «Hay más abajo» ----
+   El margen negativo compensa su propio alto: aparece y desaparece sin cambiar lo que se puede
+   desplazar. */
+.hud-panel.hay-mas::after {
+  content: '▼ Más abajo';
+  position: sticky;
+  bottom: -12px;
+  display: block;
+  height: 32px;
+  margin-top: -32px;
+  padding-top: 12px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--accent);
+  background: linear-gradient(to bottom, transparent, rgb(12, 22, 28) 55%);
+  pointer-events: none;
+}
+
+/* ---- Nombres de las piezas ---- */
+.rotulos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+.rotulo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 112px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: rgba(6, 14, 18, 0.84);
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+}
+.rotulo.senalado { border-color: var(--accent); background: rgb(6, 40, 40); z-index: 1; }
+.hud-nombres[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: #05201f; font-weight: 700; }
+
+/* ---- Zoom del visor ---- */
+.inspector-zoom { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; }
+.inspector-zoom button {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(6, 14, 18, 0.75);
+  color: var(--text);
+  font-size: 22px;
+  cursor: pointer;
+}
+.inspector-zoom button:hover { border-color: var(--accent); }
 
 /* ---- Acciones ---- */
 .hud-actions { display: flex; gap: 10px; margin-top: 18px; }
@@ -619,6 +670,17 @@ html, body {
   transform: scale(1.12);
 }
 
+/*
+ * Con las manos, la webcam vive en la columna del panel, debajo de él: en la esquina izquierda
+ * tapaba la mesa, que ahora llena todo ese lado.
+ */
+#hud.modo-manos .hud-panel {
+  top: 68px;
+  transform: none;
+  max-height: calc(100dvh - 68px - var(--webcam-h) - 32px);
+}
+#webcam.active { left: auto; right: 20px; }
+
 /* La consulta tiene que coincidir LITERALMENTE con `CONSULTA_PANEL_ABAJO` en `scene/layout.ts`:
    `fitCamera()` la usa para saber si reserva franja derecha para el panel. Si divergen, la cámara
    encuadra dejando hueco a un panel que ya no está ahí. */
@@ -626,7 +688,8 @@ html, body {
   .hud-panel { width: calc(100vw - 32px); left: 16px; right: auto; top: auto; bottom: 16px; transform: none; max-height: 46dvh; }
   /* Aquí el panel ocupa TODA la franja inferior, así que la esquina de siempre deja de existir: la
      vista previa sube al hueco que libera el panel de créditos, que en móvil se oculta. */
-  #webcam { width: 120px; top: 56px; bottom: auto; max-height: 25dvh; }
+  #webcam, #webcam.active { width: 120px; left: 16px; right: auto; top: 56px; bottom: auto; max-height: 25dvh; }
+  #hud.modo-manos .hud-panel { top: auto; max-height: 46dvh; }
   /* `.hud-menu` ya no necesita excepción: al no tocar la posición, hereda la del panel de arriba. */
   .hud-credits { display: none; }
 }
@@ -645,13 +708,33 @@ html, body {
   .hud-actions { flex-direction: column; }
   .hud-actions .hud-btn { flex: none; width: 100%; }
 
-  .hud-panel { max-height: calc(100dvh - 24px); padding: 12px 14px; }
+  /* Anclado BAJO la barra y con su altura descontada: centrado y a `100dvh − 24px` empezaba a 12 px,
+     encima de «Usar manos». El ancho es el que cuenta `reservasHud()`. */
+  .hud-panel {
+    top: 56px;
+    right: 8px;
+    transform: none;
+    width: min(240px, 27vw);
+    max-height: calc(100dvh - 64px);
+    padding: 12px 10px;
+  }
+  #hud.modo-manos .hud-panel { top: 56px; max-height: calc(100dvh - 56px - 84px - 20px); }
+  #webcam { width: 96px; }
+  #webcam.active { right: 8px; }
+  .hud-historial summary { min-height: 44px; display: flex; align-items: center; }
+  .hud-status { display: none; }
+  .rotulo { max-width: 84px; padding: 0 3px; }
+  .inspector-panel { padding: 8px 12px 10px; }
+  .inspector-canvas { height: max(120px, calc(100dvh - 170px)); }
+  .inspector-name { margin-top: 4px; font-size: 16px; }
+  .inspector-desc { font-size: 12px; }
+  .inspector-hint { display: none; }
   .hud-panel h2 { font-size: 17px; }
   .hud-dim { margin-bottom: 8px; }
 
   /* La vista previa tapaba la bandeja: vive en la esquina inferior izquierda, justo sobre la zona
      donde se sueltan los instrumentos. Con poca altura se encoge y se pega al borde. */
-  #webcam { width: 96px; max-height: 84px; left: 8px; bottom: 8px; }
+  #webcam { width: 96px; max-height: 84px; bottom: 8px; }
 
   /* Los créditos se comen la esquina superior izquierda, que aquí es mesa jugable. */
   .hud-credits { display: none; }
@@ -711,8 +794,10 @@ html, body {
  */
 @media (max-height: 500px) {
   .gestos-aviso {
-    left: 112px;
-    bottom: 10px;
+    left: 8px;
+    right: calc(min(240px, 27vw) + 16px);
+    max-width: calc(100vw - min(240px, 27vw) - 24px);
+    bottom: 8px;
     white-space: normal;
     text-align: center;
     font-size: 12px;

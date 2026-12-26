@@ -27,6 +27,8 @@ export class Hud {
   private cb: HudCallbacks;
   private getInstrument: (id: string) => Instrument | undefined;
   private status: InputStatus = 'idle';
+  /** ¿Están a la vista los nombres de todas las piezas? */
+  private nombres = false;
   private mode: 'hands' | 'mouse' = 'hands';
   private lastState: EngineState | null = null;
   private operations: Operation[] = [];
@@ -178,13 +180,14 @@ export class Hud {
     if (this.credited.length || this.sceneCredit) this.root.appendChild(this.credits());
 
     // Y se devuelve al sitio, ya con el panel nuevo medido. Ver `hudScroll.ts`.
-    const panelNuevo = this.root.querySelector('.hud-panel');
+    const panelNuevo = this.root.querySelector<HTMLElement>('.hud-panel');
     if (panelNuevo) {
       panelNuevo.scrollTop = desplazamientoARestaurar(
         guardado,
         state?.phase ?? 'menu',
         panelNuevo.scrollHeight - panelNuevo.clientHeight,
       );
+      avisarSiHayMas(panelNuevo);
     }
   }
 
@@ -273,7 +276,19 @@ export class Hud {
       this.cb.onToggleInput(next);
     };
 
-    right.append(statusEl, toggle);
+    right.appendChild(statusEl);
+    // Solo con la mesa puesta: en el menú no hay piezas que nombrar.
+    if (this.lastState?.phase === 'preparing') {
+      const nombres = el('button', 'hud-toggle hud-nombres', 'Nombres') as HTMLButtonElement;
+      nombres.setAttribute('aria-pressed', String(this.nombres));
+      nombres.onclick = () => {
+        this.nombres = !this.nombres;
+        this.cb.onToggleNombres(this.nombres);
+        this.render(this.lastState);
+      };
+      right.appendChild(nombres);
+    }
+    right.appendChild(toggle);
     bar.append(title, right);
     return bar;
   }
@@ -538,6 +553,21 @@ function formatTime(ms: number): string {
   const h = Math.floor(total / 3600);
   const ss = String(s).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * Marca el panel mientras quede contenido por debajo, para que se note que se puede bajar: la barra
+ * de desplazamiento está oculta a propósito.
+ */
+function avisarSiHayMas(panel: HTMLElement): void {
+  const marcar = (): void => {
+    panel.classList.toggle('hay-mas', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 4);
+  };
+  panel.addEventListener('scroll', marcar, { passive: true });
+  // Desplegar un historial o girar el móvil cambia lo que cabe sin que nadie haga scroll.
+  panel.addEventListener('toggle', marcar, true);
+  window.addEventListener('resize', () => panel.isConnected && marcar(), { passive: true });
+  marcar();
 }
 
 function chip(text: string): HTMLElement {

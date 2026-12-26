@@ -85,7 +85,9 @@ export class InstrumentFactory {
 
     if (instrument.glb) {
       const url = this.base.replace(/\/$/, '') + '/' + instrument.glb.replace(/^\//, '');
-      const objetivo = clamp(instrument.glbLength ?? referencia, MIN_LENGTH, MAX_LENGTH);
+      // `glbLength` es el largo REAL en metros: se agranda igual que el resto. `referencia` ya lo está.
+      const largo = instrument.glbLength === undefined ? referencia : instrument.glbLength * INSTRUMENT_SCALE;
+      const objetivo = clamp(largo, MIN_LENGTH, MAX_LENGTH);
       // El procedural se retira DESPUÉS de encajar el GLB: si la carga tarda, la mesa nunca queda
       // con un hueco vacío donde debería haber un instrumento.
       const sustituir = (model: THREE.Object3D): void => {

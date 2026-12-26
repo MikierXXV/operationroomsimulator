@@ -143,6 +143,10 @@
   <use href="#mosquito" transform="translate(701 1262) scale(.76 1)"/>
   <use href="#porta" transform="translate(844 1262)"/>
 
+  <!-- Rótulo del rodillo, con una guía a cada lado -->
+  <text x="405" y="1444" text-anchor="middle" font-size="28" font-style="italic" fill="#1f5a49">paño enrollado</text>
+  <path d="M304 1430 L252 1380 M506 1430 L558 1380" stroke="#1f5a49" stroke-width="4" stroke-linecap="round"/>
+
   <!-- Sobre de sutura -->
   <rect x="922" y="1190" width="92" height="140" rx="8" fill="#fffdf4" stroke="#6a7c86" stroke-width="4"/>
   <rect x="922" y="1190" width="92" height="34" rx="8" fill="#3f7fbf"/>
@@ -169,7 +173,7 @@
   </g>
   <text x="670" y="1676" text-anchor="middle" font-size="32" font-weight="700" fill="#12303a">Etiqueta</text>
 
-  <text x="540" y="1818" text-anchor="middle" font-size="35" font-weight="600" fill="#3d5660">▼ Quien instrumenta</text>
+  <text x="540" y="1818" text-anchor="middle" font-size="35" font-weight="600" fill="#3d5660">▲ Aquí se coloca quien instrumenta</text>
 
   <!-- ================= PIE ================= -->
   <rect x="30" y="1842" width="1020" height="142" rx="20" fill="#12303a"/>

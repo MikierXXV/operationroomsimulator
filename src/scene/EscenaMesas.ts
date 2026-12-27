@@ -203,6 +203,8 @@ export class EscenaMesas {
     const clave = this.de(id)?.clave ?? null;
     if (clave === this.pedida) return;
     this.pedida = clave;
+    // La guía ha pasado a otra cosa: la ampliación de lo anterior solo despista y tapa.
+    this.lupaHasta = 0;
     this.pintarMarcas();
   }
 

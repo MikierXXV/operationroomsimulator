@@ -224,7 +224,8 @@ export class PartidaMesa {
     this.reloj = nodo('span', 'mesa-reloj');
     raiz.append(this.barra, this.pie);
 
-    scene.reservarAbajo(this.pie.offsetHeight);
+    // Más su separación del borde: sin ella, la pizarra rozaba las bandejas en el móvil.
+    scene.reservarAbajo(this.pie.offsetHeight + 8);
     scene.montarMesas(
       {
         perfil: this.contexto!.perfil,

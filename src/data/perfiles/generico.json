@@ -4,27 +4,27 @@
   "nombre": "Genérico",
   "mesas": {
     "auxiliar": {
-      "medidas": [1.5, 0.75],
+      "medidas": [1.2, 0.66],
       "rodillo": false,
       "espejo": [["gasas", "cortantes"], ["panos", "liquidos"]],
       "zonas": {
         "gasas": { "rotulo": "Gasas", "rect": [0.02, 0.05, 0.47, 0.44], "porque": { "texto": "Agrupadas en una esquina se cuentan sin buscarlas.", "fuentes": ["F1"] } },
         "cortantes": { "rotulo": "Cortantes", "rect": [0.51, 0.05, 0.47, 0.44], "porque": { "texto": "Juntos y a la vista: menos pinchazos y recuento más rápido.", "fuentes": ["F1"] } },
-        "panos": { "rotulo": "Paños", "rect": [0.02, 0.52, 0.29, 0.45], "porque": { "texto": "Apartados de lo que se va a contar.", "fuentes": [] } },
-        "instrumental": { "rotulo": "Instrumental", "rect": [0.33, 0.52, 0.36, 0.45], "porque": { "texto": "Lo metálico se ve entero y el circulante ve las puntas.", "fuentes": ["F1", "F2"] } },
-        "liquidos": { "rotulo": "Líquidos", "rect": [0.71, 0.52, 0.27, 0.45], "porque": { "texto": "Junto al borde, el circulante los llena sin pasar por encima del campo.", "fuentes": ["F1"] } }
+        "panos": { "rotulo": "Paños", "rect": [0.02, 0.52, 0.26, 0.45], "porque": { "texto": "Apartados de lo que se va a contar.", "fuentes": [] } },
+        "instrumental": { "rotulo": "Instrumental", "rect": [0.3, 0.52, 0.45, 0.45], "porque": { "texto": "Lo metálico se ve entero y el circulante ve las puntas.", "fuentes": ["F1", "F2"] } },
+        "liquidos": { "rotulo": "Líquidos", "rect": [0.77, 0.52, 0.21, 0.45], "porque": { "texto": "Junto al borde, el circulante los llena sin pasar por encima del campo.", "fuentes": ["F1"] } }
       }
     },
     "mayo": {
-      "medidas": [0.75, 0.5],
+      "medidas": [0.8, 0.55],
       "rodillo": true,
       "espejo": [["corte", "sutura"], ["diseccion", "hemostasia"]],
       "zonas": {
-        "corte": { "rotulo": "Corte", "rect": [0.02, 0.1, 0.23, 0.63], "orden": 1, "porque": { "texto": "Primera zona de la fila.", "fuentes": ["F3"] } },
-        "diseccion": { "rotulo": "Disección", "rect": [0.26, 0.1, 0.23, 0.63], "orden": 2, "porque": { "texto": "Segunda zona de la fila.", "fuentes": ["F3"] } },
-        "hemostasia": { "rotulo": "Hemostasia", "rect": [0.5, 0.1, 0.23, 0.63], "orden": 3, "porque": { "texto": "Tercera zona de la fila.", "fuentes": ["F3"] } },
-        "sutura": { "rotulo": "Sutura", "rect": [0.74, 0.1, 0.24, 0.63], "orden": 4, "porque": { "texto": "Cuarta zona de la fila.", "fuentes": ["F3"] } },
-        "primer-uso": { "rotulo": "Primer uso", "rect": [0.02, 0.75, 0.96, 0.22], "porque": { "texto": "Lo primero que se usa, a mano; después vuelve a la auxiliar.", "fuentes": [] } }
+        "corte": { "rotulo": "Corte", "rect": [0.02, 0.1, 0.23, 0.68], "orden": 1, "porque": { "texto": "Primera zona de la fila.", "fuentes": ["F3"] } },
+        "diseccion": { "rotulo": "Disección", "rect": [0.26, 0.1, 0.23, 0.68], "orden": 2, "porque": { "texto": "Segunda zona de la fila.", "fuentes": ["F3"] } },
+        "hemostasia": { "rotulo": "Hemostasia", "rect": [0.5, 0.1, 0.23, 0.68], "orden": 3, "porque": { "texto": "Tercera zona de la fila.", "fuentes": ["F3"] } },
+        "sutura": { "rotulo": "Sutura", "rect": [0.74, 0.1, 0.24, 0.68], "orden": 4, "porque": { "texto": "Cuarta zona de la fila.", "fuentes": ["F3"] } },
+        "primer-uso": { "rotulo": "Primer uso", "rect": [0.02, 0.8, 0.96, 0.18], "porque": { "texto": "Lo primero que se usa, a mano; después vuelve a la auxiliar.", "fuentes": [] } }
       }
     }
   },

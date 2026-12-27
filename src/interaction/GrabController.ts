@@ -210,7 +210,10 @@ export class GrabController {
    */
   private tryGrab(pointer: Pointer): void {
     if (this.held.has(pointer.id)) return;
-    const id = this.hovered ?? this.scene.pickNearestInstrument(pointer.x, pointer.y);
+    // El ratón y el dedo apuntan sin temblor, y el dedo no pasa por encima antes de tocar: lo
+    // resaltado puede ser lo del toque anterior. Se elige donde se ha pulsado.
+    const prometida = pointer.source === 'mouse' ? null : this.hovered;
+    const id = prometida ?? this.scene.pickNearestInstrument(pointer.x, pointer.y);
     if (!id) return;
     // Evita que dos punteros cojan el mismo instrumento.
     for (const state of this.held.values()) {
@@ -239,6 +242,8 @@ export class GrabController {
     const state = this.held.get(pointerId);
     if (!state) return;
     this.held.delete(pointerId);
+
+    if (this.scene.soltar?.(state.instrumentId, forcePool ? null : { x, y })) return;
 
     const pedida = forcePool ? 'pool' : this.scene.zoneAt(x, y);
     // La zona real puede no ser la pedida si el recipiente está lleno.

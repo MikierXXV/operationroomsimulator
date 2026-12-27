@@ -19,6 +19,10 @@ export type Anchor = 'base' | 'center';
 
 export interface CreateOptions {
   anchor?: Anchor;
+  /** Id con el que se reconoce el grupo, si no es el del instrumento (una unidad: 'mosquito-forceps#2'). */
+  id?: string;
+  /** Se llama cuando el GLB sustituye al modelo por código: cambian las medidas. */
+  onReady?: () => void;
 }
 
 /**
@@ -57,8 +61,9 @@ export class InstrumentFactory {
   create(instrument: Instrument, options: CreateOptions = {}): THREE.Group {
     const anchor = options.anchor ?? 'base';
     const group = new THREE.Group();
-    group.name = `instrument:${instrument.id}`;
-    group.userData.instrumentId = instrument.id;
+    const id = options.id ?? instrument.id;
+    group.name = `instrument:${id}`;
+    group.userData.instrumentId = id;
 
     // Modelo procedural inmediato; si hay GLB, se sustituye al cargar.
     const placeholder = this.placeholder(instrument);
@@ -92,10 +97,11 @@ export class InstrumentFactory {
       // con un hueco vacío donde debería haber un instrumento.
       const sustituir = (model: THREE.Object3D): void => {
         fitToTable(model, objetivo, anchor, instrument.glbRotation);
-        dressModel(model, instrument.id);
+        dressModel(model, id);
         group.remove(placeholder);
         disposeObject(placeholder);
         group.add(model);
+        options.onReady?.();
       };
 
       if (instrument.glbPart !== undefined) {
@@ -139,6 +145,36 @@ export class InstrumentFactory {
   private placeholder(instrument: Instrument): THREE.Object3D {
     return buildInstrumentModel(instrument);
   }
+}
+
+/** Ilumina (o apaga) todos los materiales de una pieza. */
+export function iluminar(group: THREE.Object3D, color: number, intensity: number): void {
+  cadaMaterial(group, (m) => {
+    const std = m as THREE.MeshStandardMaterial;
+    if (std.emissive) {
+      std.emissive.setHex(color);
+      std.emissiveIntensity = intensity;
+    }
+  });
+}
+
+/** Opacidad de todos los materiales de una pieza (se transparenta al señalarla o cogerla). */
+export function opacar(group: THREE.Object3D, opacity: number): void {
+  const transparent = opacity < 1;
+  cadaMaterial(group, (m) => {
+    m.transparent = transparent;
+    m.opacity = opacity;
+    m.depthWrite = !transparent;
+    m.needsUpdate = true;
+  });
+}
+
+function cadaMaterial(group: THREE.Object3D, hacer: (m: THREE.Material) => void): void {
+  group.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (Array.isArray(mat)) mat.forEach(hacer);
+    else if (mat) hacer(mat);
+  });
 }
 
 function clamp(v: number, lo: number, hi: number): number {

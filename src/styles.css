@@ -871,3 +871,78 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .girar-icono { animation: none; transform: rotate(90deg); }
 }
+
+/* ---- Las dos mesas ---- */
+/* El ancho de la columna es `columnaBotones()` de `scene/mesas.ts`. */
+.mesa-botones {
+  position: absolute;
+  z-index: 11;
+  top: 56px;
+  right: 4px;
+  width: 146px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mesa-extra {
+  top: 4px;
+  left: 8px;
+  right: auto;
+  width: auto;
+  flex-direction: row;
+}
+.mesa-btn {
+  min-height: 44px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mesa-btn[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: #05201f; font-weight: 700; }
+.mesa-btn:disabled { opacity: 0.45; cursor: default; }
+.mesa-vista + .mesa-btn:not(.mesa-vista) { margin-top: 8px; }
+.mesa-aviso {
+  position: absolute;
+  z-index: 11;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  max-width: min(560px, 76vw);
+  padding: 6px 14px;
+  font-size: 13px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  pointer-events: none;
+  opacity: 0;
+}
+.mesa-aviso.visible { opacity: 1; }
+.letreros { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.letrero {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: #cdeee9;
+  background: rgb(6, 20, 24);
+}
+.letrero-mesa { color: var(--text-dim); }
+.modo-mesas .hud-panel,
+.modo-mesas .hud-title,
+.modo-mesas .hud-status { display: none; }
+.modo-mesas .hud-topbar { justify-content: flex-end; }
+.modo-mesas #webcam { left: 4px; bottom: 4px; width: 104px; max-height: 80px; }
+@media (max-height: 500px) {
+  .mesa-botones { width: 84px; top: 52px; }
+  .mesa-extra { width: auto; top: 4px; }
+  .mesa-btn { font-size: 12px; padding: 2px 4px; }
+}

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { DropZone, Instrument, ISceneApi, Pointer } from '../types/contracts';
-import { InstrumentFactory } from './InstrumentFactory';
+import { iluminar, InstrumentFactory, opacar } from './InstrumentFactory';
+import { EscenaMesas, type MontajeMesas, type Rotulable } from './EscenaMesas';
+import { reservasMesa, vistaCamara, type IdVista } from './mesas';
+import type { EstadoMesa } from '../engine/mesa/tipos';
 import { HandGlove } from './handGlove';
 import { avanzarIntro, curvaIntro } from './intro';
 import { buildOperatingRoom, loadOperatingRoom, type RoomLoadResult } from './room';
@@ -139,6 +142,18 @@ export class SceneManager implements ISceneApi {
   private introDesde: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private introHasta: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
+  /** La mesa única y su bandeja: se ocultan cuando se montan las dos mesas. */
+  private mueblesClasicos = new THREE.Group();
+  private lampara: THREE.Object3D[] = [];
+  private focos: { principal: THREE.SpotLight; relleno: THREE.SpotLight } | null = null;
+  /** Las dos mesas; `null` en las operaciones de siempre. */
+  mesas: EscenaMesas | null = null;
+  private vista: IdVista = 'auxiliar';
+  /** Alto que la interfaz de las mesas ocupa por abajo. */
+  private filaInferior = 0;
+  /** Nombres de zona en modo aprender, en su propia capa. */
+  private capaLetreros: HTMLElement | null = null;
+
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -164,8 +179,12 @@ export class SceneManager implements ISceneApi {
 
     this.buildRoom();
     this.buildLamp();
+    this.scene.add(this.mueblesClasicos);
     this.buildTable();
     this.buildBin('tray');
+    this.capaLetreros = document.createElement('div');
+    this.capaLetreros.className = 'letreros';
+    canvas.parentElement?.appendChild(this.capaLetreros);
     this.capaRotulos = document.createElement('div');
     this.capaRotulos.className = 'rotulos';
     canvas.parentElement?.appendChild(this.capaRotulos);
@@ -553,6 +572,8 @@ export class SceneManager implements ISceneApi {
     spot2.position.set(cx - 1.45, 2.4, cz + 1.4);
     spot2.target.position.set(cx, SURFACE_Y, cz);
     this.scene.add(spot2, spot2.target);
+    this.lampara = [lamp, arm];
+    this.focos = { principal: spot, relleno: spot2 };
 
     /*
      * Segunda lámpara, sobre la mesa de operaciones del fondo. Es DECORADO: cúpula y brazo, sin luz.
@@ -580,14 +601,14 @@ export class SceneManager implements ISceneApi {
     top.position.set(TABLE.centerX, mesa.boxCenterY, TABLE.centerZ);
     top.receiveShadow = true;
     top.castShadow = true;
-    this.scene.add(top);
+    this.mueblesClasicos.add(top);
 
     // Paño quirúrgico colgando por el borde frontal (faldón).
     const skirtMat = new THREE.MeshStandardMaterial({ color: '#183f3b', roughness: 0.9, envMapIntensity: 0.3 });
     const front = new THREE.Mesh(new THREE.BoxGeometry(TABLE.width, TABLE.skirtDrop, 0.02), skirtMat);
     front.position.set(TABLE.centerX, mesa.boxCenterY - TABLE.skirtDrop / 2, mesa.maxZ);
     front.receiveShadow = true;
-    this.scene.add(front);
+    this.mueblesClasicos.add(front);
 
     const legMat = new THREE.MeshStandardMaterial({ color: '#7f8a90', metalness: 0.8, roughness: 0.3 });
     const alturaPata = mesa.boxCenterY - TABLE.thickness / 2;
@@ -598,7 +619,7 @@ export class SceneManager implements ISceneApi {
       for (const z of [mesa.minZ + TABLE.legInset, mesa.maxZ - TABLE.legInset]) {
         const leg = new THREE.Mesh(legGeo, legMat);
         leg.position.set(x, alturaPata / 2, z);
-        this.scene.add(leg);
+        this.mueblesClasicos.add(leg);
       }
     }
   }
@@ -709,7 +730,127 @@ export class SceneManager implements ISceneApi {
       SURFACE_Y,
       (rect.minZ + rect.maxZ) / 2,
     );
-    this.scene.add(group);
+    this.mueblesClasicos.add(group);
+  }
+
+  // --- Las dos mesas -----------------------------------------------------
+
+  /** Cambia la mesa única por la auxiliar y la de Mayo, pintando `estado`. */
+  montarMesas(montaje: MontajeMesas, estado: EstadoMesa): EscenaMesas {
+    this.desmontarMesas();
+    this.introActivo = false;
+    this.clearInstruments();
+    this.hoveredId = null;
+    this.mueblesClasicos.visible = false;
+    // La cámara mira desde arriba: la lámpara quedaría en medio.
+    this.lampara.forEach((o) => (o.visible = false));
+    this.instrumentNames = new Map();
+    this.mesas = new EscenaMesas(this.factory, montaje);
+    this.scene.add(this.mesas.grupo);
+    this.mesas.pintar(estado);
+    this.vista = 'auxiliar';
+    this.fitCamera();
+    return this.mesas;
+  }
+
+  desmontarMesas(): void {
+    if (!this.mesas) return;
+    this.mesas.desmontar();
+    this.mesas = null;
+    this.borrarRotulos();
+    this.capaLetreros?.replaceChildren();
+    this.mostrarEtiqueta(null);
+    this.mueblesClasicos.visible = true;
+    this.lampara.forEach((o) => (o.visible = true));
+    this.camera.near = 0.1;
+    this.camera.position.set(...CAMERA.position);
+    this.camera.lookAt(...CAMERA.target);
+    this.fitCamera();
+  }
+
+  /** Qué mesa se mira: una con su bandeja de espera, o las dos. */
+  verMesa(vista: IdVista): void {
+    this.vista = vista;
+    if (this.mesas) this.fitCamera();
+  }
+
+  get vistaMesa(): IdVista {
+    return this.vista;
+  }
+
+  /** Alto que ocupan abajo los paneles de las mesas (para que no tapen nada). */
+  reservarAbajo(px: number): void {
+    this.filaInferior = px;
+    if (this.mesas) this.fitCamera();
+  }
+
+  private encuadrarMesas(): void {
+    if (!this.mesas || !this.focos) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const vista = vistaCamara(this.mesas.distribucion, this.vista);
+    const e = encuadrar(w, h, reservasMesa(w, h, this.manos, this.filaInferior), vista);
+    this.camera.position.set(...vista.position);
+    this.camera.lookAt(...vista.target);
+    // Lo que quede más cerca que esto (techo, lámparas de la sala) no tapa la mesa.
+    this.camera.near = 1.7;
+    this.camera.fov = e.fov;
+    this.camera.setViewOffset(w, h, e.offsetX, e.offsetY, w, h);
+    this.camera.updateMatrixWorld(true);
+    this.encuadreRecortado = e.recortado;
+
+    const [x, , z] = vista.target;
+    const semi = Math.max(...vista.puntos.map((p) => Math.hypot(p.x - x, p.z - z)));
+    const { principal, relleno } = this.focos;
+    principal.position.set(x, 2.55, z);
+    principal.angle = Math.atan((semi * LAMP.coneSlack) / (2.55 - SURFACE_Y));
+    // La mitad que en la mesa de siempre: visto en cenital, el paño se lava.
+    principal.intensity = 24 * Math.min(2.2, (Math.tan(principal.angle) / Math.tan(Math.PI / 5.5)) ** 2);
+    principal.target.position.set(x, SURFACE_Y, z);
+    relleno.position.set(x - 1.45, 2.4, z + 1.4);
+    relleno.target.position.set(x, SURFACE_Y, z);
+    principal.target.updateMatrixWorld();
+    relleno.target.updateMatrixWorld();
+  }
+
+  private enPantalla(p: THREE.Vector3): { x: number; y: number } {
+    const v = p.clone().project(this.camera);
+    return {
+      x: Math.round((v.x * 0.5 + 0.5) * window.innerWidth),
+      y: Math.round((-v.y * 0.5 + 0.5) * window.innerHeight),
+    };
+  }
+
+  private pintarLetreros(): void {
+    if (!this.mesas || !this.capaLetreros) return;
+    const lista =
+      this.vista === 'ambas'
+        ? this.mesas.letreros(['auxiliar', 'mayo'], window.innerWidth < 1000)
+        : this.mesas.letreros([this.vista]);
+    const firma = lista.map((l) => {
+      const p = this.enPantalla(l.punto);
+      return `${l.clase}|${l.texto}|${p.x}|${p.y}`;
+    });
+    if (this.capaLetreros.dataset.firma === firma.join(';')) return;
+    this.capaLetreros.dataset.firma = firma.join(';');
+    this.capaLetreros.replaceChildren(
+      ...firma.map((f) => {
+        const [clase, texto, x, y] = f.split('|');
+        const nodo = document.createElement('span');
+        nodo.className = `letrero letrero-${clase}`;
+        nodo.textContent = texto;
+        nodo.style.left = `${x}px`;
+        nodo.style.top = `${y}px`;
+        return nodo;
+      }),
+    );
+  }
+
+  /** Suelta una pieza en las mesas; `false` si no hay mesas y manda la bandeja de siempre. */
+  soltar(instrumentId: string, punto: { x: number; y: number } | null): boolean {
+    if (!this.mesas) return false;
+    this.mesas.soltar(instrumentId, punto ? this.projectToTablePlane(punto.x, punto.y) : null);
+    return true;
   }
 
   // --- ISceneApi ---------------------------------------------------------
@@ -772,6 +913,10 @@ export class SceneManager implements ISceneApi {
 
   pickNearestInstrument(x: number, y: number): string | null {
     // Con histéresis a favor de lo ya señalado: es la elección que el jugador está viendo.
+    if (this.mesas) {
+      const p = this.projectToTablePlane(x, y);
+      return p ? this.mesas.elegirEn(p.x, p.z, false, this.hoveredId) : null;
+    }
     return this.pickWithin(x, y, INTERACTION.grabRadius, this.hoveredId);
   }
 
@@ -782,6 +927,10 @@ export class SceneManager implements ISceneApi {
    * instrumento que ni siquiera se estaba señalando: veinte centímetros son medio pool.
    */
   pickForInspect(x: number, y: number): string | null {
+    if (this.mesas) {
+      const p = this.projectToTablePlane(x, y);
+      return p ? this.mesas.elegirEn(p.x, p.z, true, null) : null;
+    }
     return this.pickWithin(x, y, INTERACTION.inspectRadius);
   }
 
@@ -826,6 +975,12 @@ export class SceneManager implements ISceneApi {
 
   setHovered(instrumentId: string | null): void {
     if (instrumentId === this.hoveredId) return;
+    if (this.mesas) {
+      this.hoveredId = instrumentId;
+      this.mesas.senalar(instrumentId);
+      this.mostrarEtiqueta(instrumentId);
+      return;
+    }
     const prev = this.hoveredId ? this.slots.get(this.hoveredId) : undefined;
     this.hoveredId = instrumentId;
     if (prev) this.applyHighlight(prev);
@@ -845,12 +1000,15 @@ export class SceneManager implements ISceneApi {
    */
   private mostrarEtiqueta(instrumentId: string | null): void {
     const slot = instrumentId ? this.slots.get(instrumentId) : undefined;
+    // En las mesas, `rotulables()` viene vacío en examen: no hay nombre ni al señalar.
+    const enMesa = this.mesas?.rotulables().find((r) => r.id === instrumentId);
+    const pos = enMesa?.centro ?? slot?.group.position;
     // Con todos los nombres a la vista, el flotante sobraría encima del suyo.
-    if (!slot || !instrumentId || this.nombresVisibles) {
+    if (!pos || !instrumentId || this.nombresVisibles) {
       if (this.label) this.label.visible = false;
       return;
     }
-    const nombre = this.instrumentNames.get(instrumentId) ?? instrumentId;
+    const nombre = enMesa?.nombre ?? this.instrumentNames.get(instrumentId) ?? instrumentId;
     if (!this.label) {
       this.label = new THREE.Sprite(
         new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }),
@@ -869,14 +1027,15 @@ export class SceneManager implements ISceneApi {
       this.label.scale.set(0.055 * tex.proporcion, 0.055, 1);
     }
     this.label.visible = true;
-    this.label.position.set(
-      slot.group.position.x,
-      slot.group.position.y + (slot.held ? 0.2 : 0.11),
-      slot.group.position.z,
-    );
+    this.label.position.set(pos.x, pos.y + (slot?.held ? 0.2 : 0.11), pos.z);
   }
 
   moveHeld(instrumentId: string, x: number, y: number): void {
+    if (this.mesas) {
+      this.mesas.mover(instrumentId, this.projectToTablePlane(x, y), { x, y }, this.manos);
+      this.mostrarEtiqueta(null);
+      return;
+    }
     const slot = this.slots.get(instrumentId);
     if (!slot) return;
     if (!slot.held) {
@@ -1227,11 +1386,18 @@ export class SceneManager implements ISceneApi {
         }
       }
     }
+    this.mesas?.animar(performance.now());
+    // Desde arriba, la sala solo sería un fondo claro que se come las mesas. Se mira cada vez porque
+    // el quirófano del GLB puede llegar tarde.
+    const sala = this.salaCargada?.group ?? this.decoradoPropio;
+    if (sala) sala.visible = !this.mesas;
     this.renderer.render(this.scene, this.camera);
+    this.pintarLetreros();
     this.pintarRotulos();
   }
 
   pulseInstrument(instrumentId: string): void {
+    this.mesas?.destellar(instrumentId);
     if (this.slots.has(instrumentId)) {
       this.pulses.set(instrumentId, performance.now() + 1200);
     }
@@ -1252,6 +1418,10 @@ export class SceneManager implements ISceneApi {
    * girar el dispositivo.
    */
   private fitCamera(): void {
+    if (this.mesas) {
+      this.encuadrarMesas();
+      return;
+    }
     const w = window.innerWidth;
     const h = window.innerHeight;
     // La MISMA consulta que aplica el CSS para bajar el panel.
@@ -1286,7 +1456,8 @@ export class SceneManager implements ISceneApi {
   /** Recoloca los rótulos, solo cuando algo se ha movido. */
   private pintarRotulos(): void {
     if (!this.nombresVisibles || !this.capaRotulos) return;
-    if (this.introActivo || this.slots.size === 0) {
+    const enMesas: Rotulable[] | null = this.mesas?.rotulables() ?? null;
+    if (this.introActivo || (enMesas ?? [...this.slots]).length === 0) {
       if (this.rotulos.size) this.borrarRotulos();
       return;
     }
@@ -1297,19 +1468,30 @@ export class SceneManager implements ISceneApi {
       v.set(x, y, z).project(this.camera);
       return { x: Math.round((v.x * 0.5 + 0.5) * w), y: Math.round((-v.y * 0.5 + 0.5) * h) };
     };
-    const piezas = [...this.slots].map(([id, slot]) => {
-      const { x, y, z } = slot.group.position;
-      // Los dos extremos de la pieza tumbada, para saber cuánta pantalla ocupa.
-      const ax = Math.cos(slot.baseRotationY) * slot.halfLength;
-      const az = -Math.sin(slot.baseRotationY) * slot.halfLength;
-      return { id, ...enPantalla(x, y, z), a: enPantalla(x - ax, y, z - az), b: enPantalla(x + ax, y, z + az) };
-    });
+    const piezas = enMesas
+      ? enMesas.map((r) => ({
+          id: r.id,
+          ...this.enPantalla(r.centro),
+          a: this.enPantalla(r.a),
+          b: this.enPantalla(r.b),
+        }))
+        // Con una sola mesa a la vista, lo de la otra no se rotula.
+        .filter((p) => p.x > 0 && p.x < w && p.y > 0 && p.y < h)
+      : [...this.slots].map(([id, slot]) => {
+          const { x, y, z } = slot.group.position;
+          // Los dos extremos de la pieza tumbada, para saber cuánta pantalla ocupa.
+          const ax = Math.cos(slot.baseRotationY) * slot.halfLength;
+          const az = -Math.sin(slot.baseRotationY) * slot.halfLength;
+          return { id, ...enPantalla(x, y, z), a: enPantalla(x - ax, y, z - az), b: enPantalla(x + ax, y, z + az) };
+        });
+    const nombreDe = (id: string): string =>
+      enMesas?.find((r) => r.id === id)?.nombre ?? this.instrumentNames.get(id) ?? id;
     const firma = `${w}x${h}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join(';')}`;
     if (firma === this.firmaRotulos) return;
     this.firmaRotulos = firma;
 
     for (const [id, nodo] of this.rotulos) {
-      if (this.slots.has(id)) continue;
+      if (piezas.some((p) => p.id === id)) continue;
       nodo.remove();
       this.rotulos.delete(id);
     }
@@ -1318,7 +1500,7 @@ export class SceneManager implements ISceneApi {
       if (!nodo) {
         nodo = document.createElement('span');
         nodo.className = 'rotulo';
-        nodo.textContent = this.instrumentNames.get(p.id) ?? p.id;
+        nodo.textContent = nombreDe(p.id);
         this.capaRotulos!.appendChild(nodo);
         this.rotulos.set(p.id, nodo);
       }
@@ -1326,7 +1508,9 @@ export class SceneManager implements ISceneApi {
       return { x: p.x, y: p.y + BAJO_ANCLA, w: nodo.offsetWidth, h: nodo.offsetHeight };
     });
     const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
-    const m = reservasHud(w, h, this.manos, panelAbajo);
+    const m = this.mesas
+      ? reservasMesa(w, h, this.manos, this.filaInferior)
+      : reservasHud(w, h, this.manos, panelAbajo);
     // Cada pieza, troceada a lo largo en cajitas que ningún rótulo puede tapar.
     const TROZOS = 6;
     const obstaculos = piezas.flatMap((p) =>
@@ -1386,6 +1570,8 @@ export class SceneManager implements ISceneApi {
 
   /** Proyecta un instrumento a coordenadas de pantalla (px CSS). Para tests. */
   projectInstrumentToScreen(instrumentId: string): { x: number; y: number } | null {
+    const enMesa = this.mesas?.grupo.getObjectByName(`instrument:${instrumentId}`);
+    if (enMesa) return this.enPantalla(enMesa.position);
     const slot = this.slots.get(instrumentId);
     if (!slot) return null;
     const v = slot.group.position.clone().project(this.camera);
@@ -1413,35 +1599,11 @@ export class SceneManager implements ISceneApi {
 
   /** Ajusta la opacidad de todos los materiales del grupo (transparencia de agarre). */
   private setGroupOpacity(group: THREE.Object3D, opacity: number): void {
-    const transparent = opacity < 1;
-    group.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      const apply = (m: THREE.Material) => {
-        m.transparent = transparent;
-        m.opacity = opacity;
-        m.depthWrite = !transparent;
-        m.needsUpdate = true;
-      };
-      if (Array.isArray(mat)) mat.forEach(apply);
-      else if (mat) apply(mat);
-    });
+    opacar(group, opacity);
   }
 
   private setGroupEmissive(group: THREE.Object3D, color: number, intensity: number): void {
-    group.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      const apply = (m: THREE.Material) => {
-        const std = m as THREE.MeshStandardMaterial;
-        if (std && std.emissive) {
-          std.emissive.setHex(color);
-          std.emissiveIntensity = intensity;
-        }
-      };
-      if (Array.isArray(mat)) mat.forEach(apply);
-      else if (mat) apply(mat);
-    });
+    iluminar(group, color, intensity);
   }
 
   /**

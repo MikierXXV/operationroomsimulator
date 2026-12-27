@@ -282,6 +282,8 @@ export function tableBounds(): Rect & { topY: number; boxCenterY: number } {
  * cablear la bandeja a mano desharía justo eso.
  */
 const BIN = { tray: TRAY } as const;
+// El tope: con más, los huecos quedan a menos de 10 cm.
+const AIRE_BORDE = 0.0195;
 
 export function zoneRect(zone: BinZone): Rect {
   const b = BIN[zone];
@@ -319,7 +321,9 @@ export const TRAY_CAPACITY = zoneCapacity('tray');
 export function zoneCells(zone: BinZone): Cell[] {
   const b = BIN[zone];
   const innerW = b.width - b.wall * 2;
-  const innerD = b.depth - b.wall * 2;
+  // Aire junto a los bordes delantero y trasero: sin él, las anillas de las filas extremas quedaban
+  // metidas bajo el borde.
+  const innerD = b.depth - (b.wall + AIRE_BORDE) * 2;
   const pitchX = innerW / b.cols;
   const pitchZ = innerD / b.rows;
   const y = zoneFloorY(zone);
@@ -456,6 +460,15 @@ export function reservasHud(w: number, h: number, manos: boolean, panelAbajo: bo
   };
 }
 
+/** Otra cámara distinta de la de siempre (las mesas nuevas tienen la suya). */
+export interface Vista {
+  position: readonly [number, number, number];
+  target: readonly [number, number, number];
+  /** Lo que tiene que quedar en cuadro. */
+  puntos: { x: number; z: number; y?: number }[];
+  minFov?: number;
+}
+
 export interface Encuadre {
   fov: number;
   /** Desplazamiento de la vista en píxeles (`camera.setViewOffset`). */
@@ -471,9 +484,9 @@ export interface Encuadre {
  * La cámara no se mueve: solo se cierra el ángulo y se corre la vista, así que ni la perspectiva ni
  * las garantías de ocultación cambian.
  */
-export function encuadrar(w: number, h: number, m: Margenes): Encuadre {
-  const [cx, cy, cz] = CAMERA.position;
-  const [tx, ty, tz] = CAMERA.target;
+export function encuadrar(w: number, h: number, m: Margenes, vista?: Vista): Encuadre {
+  const [cx, cy, cz] = vista?.position ?? CAMERA.position;
+  const [tx, ty, tz] = vista?.target ?? CAMERA.target;
   const largo = Math.hypot(tx - cx, ty - cy, tz - cz);
   const f = [(tx - cx) / largo, (ty - cy) / largo, (tz - cz) / largo];
   const plano = Math.hypot(f[0], f[2]);
@@ -484,7 +497,7 @@ export function encuadrar(w: number, h: number, m: Margenes): Encuadre {
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const p of framingPoints()) {
+  for (const p of vista?.puntos ?? framingPoints()) {
     const v = [p.x - cx, (p.y ?? SURFACE_Y) - cy, p.z - cz];
     const d = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
     if (d <= 0.01) continue;
@@ -500,7 +513,7 @@ export function encuadrar(w: number, h: number, m: Margenes): Encuadre {
   const libreH = Math.max(1, h - m.arriba - m.abajo);
   const escala = Math.min(libreW / (maxX - minX), libreH / (maxY - minY));
   const pedido = (2 * Math.atan(h / 2 / escala) * 180) / Math.PI;
-  const fov = Math.min(CAMERA.maxFovDeg, Math.max(CAMERA.minFovDeg, pedido));
+  const fov = Math.min(CAMERA.maxFovDeg, Math.max(vista?.minFov ?? CAMERA.minFovDeg, pedido));
   // Píxeles por unidad de tangente con el ángulo que de verdad se usa.
   const px = h / 2 / Math.tan((fov * Math.PI) / 360);
   return {

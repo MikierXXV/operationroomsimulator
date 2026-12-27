@@ -240,6 +240,11 @@ export interface ISceneApi {
   setDwell(pointerId: string, progress: number): void;
   /** Instrumento más cercano a un punto de pantalla (px CSS), para clic de ratón. */
   pickInstrumentAtScreen(clientX: number, clientY: number): string | null;
+  /**
+   * Suelta en las dos mesas, donde decide la propia escena. `punto` es `null` si se ha perdido la
+   * mano. `false` = no hay mesas montadas y se usa `zoneAt`/`placeIn`.
+   */
+  soltar?(instrumentId: string, punto: { x: number; y: number } | null): boolean;
 }
 
 // ---------------------------------------------------------------------------

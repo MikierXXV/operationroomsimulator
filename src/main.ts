@@ -9,7 +9,9 @@ import { CREDITO_SALA } from './scene/room';
 import { Hud } from './ui/Hud';
 import { InstrumentInspector } from './ui/InstrumentInspector';
 import { OrientationGate } from './ui/OrientationGate';
-import type { EngineState, InputStatus, Pointer } from './types/contracts';
+import type { EngineState, InputStatus, Instrument, Pointer } from './types/contracts';
+import type { EstadoMesa, Imprevisto, Modo } from './engine/mesa/tipos';
+import type { IdVista } from './scene/mesas';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const video = document.getElementById('webcam') as HTMLVideoElement;
@@ -57,11 +59,15 @@ const inspector = new InstrumentInspector(appRoot, () => {
   if (ultimoInspeccionado) scene.pulseInstrument(ultimoInspeccionado);
 });
 
+/** Solo con las dos mesas montadas. */
+let instrumentosMesa: Record<string, Instrument> = {};
+let modoMesa: Modo = 'aprender';
+
 /** Última pieza abierta en la ficha, para poder señalarla en la mesa al cerrarla. */
 let ultimoInspeccionado: string | null = null;
 
 function openInspector(id: string): void {
-  const inst = engine.getInstrument(id);
+  const inst = scene.mesas ? instrumentoDeMesa(id) : engine.getInstrument(id);
   if (!inst) return;
   ultimoInspeccionado = id;
   inspector.open(inst);
@@ -165,7 +171,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('click', (e) => {
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // fue arrastre
-  if (inspector.isOpen()) return;
+  // En las mesas, un toque solo elige la pieza; la ficha se abre con «Mirar».
+  if (inspector.isOpen() || scene.mesas) return;
   const id = scene.pickInstrumentAtScreen(e.clientX, e.clientY);
   if (id) openInspector(id);
 });
@@ -369,4 +376,117 @@ if (import.meta.env.DEV) {
       latestPointers = pointers;
     },
   };
+
+  // Entrada provisional a las dos mesas (`?mesa=aprender|examen[&semilla=][&imprevisto=]`). La
+  // sustituye el menú de modos.
+  const consulta = new URLSearchParams(location.search);
+  const modo = consulta.get('mesa');
+  if (modo === 'aprender' || modo === 'examen') void arrancarMesas(modo, consulta);
+}
+
+async function arrancarMesas(modo: Modo, consulta: URLSearchParams): Promise<void> {
+  const [{ MotorMesa }, { cargar }, { BotonesPieza }] = await Promise.all([
+    import('./engine/mesa/MotorMesa'),
+    import('./engine/mesa/cargar'),
+    import('./interaction/BotonesPieza'),
+  ]);
+  const datos = cargar();
+  const operacion = datos.operaciones['skin-suture'];
+  const perfil = datos.perfiles[operacion.perfil];
+  modoMesa = modo;
+  instrumentosMesa = datos.instrumentos;
+
+  let estado: EstadoMesa | null = null;
+  const motor = new MotorMesa(
+    {
+      onStateChange: (nuevo) => {
+        estado = nuevo;
+        scene.mesas?.pintar(nuevo);
+        if (nuevo.resultado) {
+          const { nota, aprobado, errores } = nuevo.resultado;
+          botones.avisar(`Nota ${nota} · ${aprobado ? 'aprobado' : 'suspenso'} · ${errores.length} fallos`, true);
+        } else if (nuevo.interrupcion) {
+          botones.avisar('Te han interrumpido: pulsa «Reanudar»', true);
+        }
+      },
+    },
+    {
+      datos,
+      operacion: operacion.id,
+      modo,
+      semilla: consulta.has('semilla') ? Number(consulta.get('semilla')) : undefined,
+      imprevisto: (consulta.get('imprevisto') as Imprevisto | null) ?? undefined,
+    },
+  );
+
+  const elegida = () => scene.mesas?.seleccion() ?? null;
+  const ver = (vista: IdVista): void => {
+    scene.verMesa(vista);
+    botones.marcarVista(vista);
+  };
+  const botones: import('./interaction/BotonesPieza').BotonesPieza = new BotonesPieza(appRoot, {
+    onVista: ver,
+    onGirar: () => scene.mesas?.girar(),
+    onMirar: () => {
+      const s = elegida();
+      if (s && !inspector.isOpen()) openInspector(s.unidad);
+    },
+    onPasar: () => scene.mesas?.pasar(),
+  });
+
+  appRoot.classList.add('modo-mesas');
+  estado = motor.getEstado();
+  scene.montarMesas(
+    {
+      perfil,
+      instrumentos: datos.instrumentos,
+      rasgos: datos.rasgos,
+      modo,
+      ordenes: motor,
+      onSeleccion: () => botones.haySeleccion(!!elegida()),
+      onAviso: (texto) => botones.avisar(texto),
+    },
+    estado,
+  );
+  ver('auxiliar');
+
+  if (modo === 'aprender') {
+    let nombres = false;
+    const boton = botones.anadir('Nombres', () => {
+      nombres = !nombres;
+      boton.setAttribute('aria-pressed', String(nombres));
+      scene.setNombres(nombres);
+    });
+  }
+  botones.anadir('Contar', () => {
+    const s = elegida();
+    if (s) motor.contar(s.unidad);
+  });
+  botones.anadir('Total', () => {
+    const s = elegida();
+    const grupo = s && operacion.piezas.find((p) => p.instrumento === s.instrumento)?.cuenta;
+    if (!grupo || grupo === 'varios') return botones.avisar('Elige una pieza que se cuente');
+    const n = estado!.recuento[grupo].senaladas.length;
+    motor.declararTotal(grupo, n);
+    botones.avisar(`Total declarado de ${grupo}: ${n}`);
+  });
+  botones.anadir('Devolver', () => {
+    const s = elegida();
+    if (s) motor.devolver(s.unidad);
+  });
+  botones.anadir('Reanudar', () => {
+    const exigido = perfil.recuento.trasInterrupcion;
+    motor.reanudarRecuento(exigido === 'cualquiera' ? 'seguir' : exigido);
+    botones.avisar('Recuento reanudado');
+  });
+  botones.anadir('Terminar', () => void motor.terminar());
+
+  const sim = (window as unknown as Record<string, Record<string, unknown>>).__sim;
+  sim.motor = motor;
+}
+
+function instrumentoDeMesa(id: string): Instrument | undefined {
+  const instrumento = instrumentosMesa[scene.mesas?.instrumentoDe(id) ?? ''];
+  // En examen la ficha enseña la pieza, no la nombra.
+  return instrumento && modoMesa === 'examen' ? { ...instrumento, name: '', description: '' } : instrumento;
 }

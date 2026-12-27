@@ -49,6 +49,65 @@ Añade el campo `credit`; aparecerá automáticamente en el panel **"Créditos d
 }
 ```
 
+## Modelos propios (`propios/`)
+
+Autoría propia: modelados por código en Blender 5.3 para este proyecto, sin copiar modelos, fotos ni
+texturas de nadie. Las fotos de catálogo se miraron solo para medir. Se regeneran con:
+
+```
+blender-launcher --background --factory-startup --python scripts/blender/portaagujas.py -- <ruta absoluta>/portaagujas.glb
+blender-launcher --background --factory-startup --python scripts/blender/adson.py -- <ruta absoluta>/adson-con-dientes.glb
+python -I scripts/blender/medir.py public/assets/instruments/propios/*.glb
+```
+
+Convenio (en `scripts/blender/comun.py`): metros a tamaño real, Y arriba, tumbado, puntas hacia +X y
+anillas hacia −X, origen en el centro. Sin texturas ni compresión.
+
+| Fichero | Instrumento | Triángulos | KB |
+|---|---|---|---|
+| `portaagujas.glb` | Portaagujas de Mayo-Hegar, 16 cm, con insertos de carburo (anillas doradas) | 6.762 | 143 |
+| `adson-con-dientes.glb` | Pinza de Adson con dientes 1×2, 12 cm | 3.182 | 85 |
+
+Los GLB de antes (`surgical_instrument.glb`, `wenschel_hemostat.glb`) se conservan.
+
+### Medidas (mm) y su origen
+
+**P** = publicada por el fabricante · **F** = medida en píxeles sobre una foto de catálogo, escalada con
+el largo (±0,5 mm; ±2 mm en anillas) · **E** = estimada, sin fuente.
+
+Portaagujas. No se encontró una ficha con las medidas de un Mayo-Hegar **con** carburo: la geometría es
+la del [FST 12004](https://finescience.com/en-US/mayo-hegar-needle-holder/12004-16), sin carburo y que
+publica 15 cm, escalada a 16.
+
+| Medida | Valor | Origen |
+|---|---|---|
+| Largo total | 160 | P, [KLS Martin 20-642-16-07](https://www.klsmartin.com/shop/en/products/product/20-642-16-07/) |
+| Zona de presa | 14 | P, FST 12004 |
+| Punta a articulación | 30 | F, FST 12004 |
+| Caja de la articulación (ancho × largo × grueso) | 8,7 × 21,5 × 5,2 | F |
+| Mandíbulas juntas: ancho en la base y en la punta | 7,3 y 2 | E: algo más macizas que las de la foto (5 y 2), para que no parezca un Crile-Wood |
+| Vástagos (ancho) | 4,8 a 3,5 | F |
+| Anillas, exterior | 32 × 25 | F |
+| Separación entre centros de anillas, cerrado | 36 | E |
+| Cremallera: 3 dientes por rama | — | F (un brazo); el otro, E |
+| Anillas y arranque dorados | — | Aspecto habitual de los de carburo: [ficha de distribuidor](https://vubu-medical.de/en/surgical-instruments/mayo-hegar-needle-holder-width-tungsten-carbid-inserts-16-0cm.html) |
+
+Pinza de Adson, sobre la [FST 11027-12](https://finescience.com/adson-forceps-1x2-teeth/11027-12).
+
+| Medida | Valor | Origen |
+|---|---|---|
+| Largo total | 120 | P |
+| Punta (ancho × grueso) | 1,5 × 1,9 | P (1,5 × 2) |
+| Cuello fino | 1,6–2 de ancho, 16 de largo | F |
+| Ancho máximo del agarre | 11,9 | F/E |
+| Zona estriada | de 27 a 70 desde la punta | F |
+| Grueso de cada rama | 1,1–1,45 | F |
+| Dientes (1 arriba, 2 abajo) | ≈1,3 de alto visible | E: mayores que los ≈0,8 publicados, para que se vean |
+| Separación entre puntas en reposo | ≈8 | E |
+
+Sin comprobar con un instrumentista. Las estrías cruzadas de la cara interna del portaagujas solo se
+insinúan en el perfil dentado.
+
 ## Modelos CC BY 4.0 verificados (descargables en Sketchfab)
 
 Descarga (cuenta gratuita) con **"Download 3D model" → glTF/GLB**, guarda el `.glb` aquí y

@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Visor de instrumentos (solo revisión)</title>
+<body style="margin:0">
+<script type="module">
+// Mismos materiales, luz y tono que el visor de inspección del juego (src/ui/InstrumentInspector.ts).
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { crearCargadorGltf } from '../../../../src/scene/gltf.ts';
+import { buildInstrumentModel } from '../../../../src/scene/instrumentModels.ts';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setClearColor('#1b2e33');
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight('#ffffff', '#333333', 0.6));
+const key = new THREE.DirectionalLight('#ffffff', 1.4);
+key.position.set(2, 3, 2);
+scene.add(key);
+const camera = new THREE.PerspectiveCamera(18, 1, 0.001, 20);
+const loader = crearCargadorGltf();
+const cache = {};
+
+// Los GLB van tumbados con Y arriba: `elev` es la altura de la cámara sobre la mesa y `giro` alrededor.
+const VISTAS = {
+  planta: { elev: 90, giro: 0, zoom: 1, foco: 0 },
+  tres: { elev: 48, giro: -28, zoom: 1.08, foco: 0 },
+  punta: { elev: 55, giro: -20, zoom: 3.4, foco: 0.82 },
+  cola: { elev: 55, giro: -20, zoom: 3.0, foco: -0.72 },
+  lado: { elev: 8, giro: 0, zoom: 1, foco: 0 },
+};
+
+/** `campo` (mm) fija la escala: ancho que abarca la imagen. Sin él, se ajusta a la pieza. */
+window.render = async (ruta, vista, ancho = 760, alto = 460, campo = 0) => {
+  const v = VISTAS[vista];
+  // «/proc:<id>» enseña el modelo hecho en código, con sus propios materiales.
+  const proc = ruta.startsWith('/proc-') ? ruta.slice(6) : null;
+  cache[ruta] ??= proc
+    ? { scene: buildInstrumentModel({ id: proc, category: 'consumible' }) }
+    : await loader.loadAsync(ruta + '?t=' + Date.now());
+  const obj = cache[ruta].scene;
+  if (!proc) obj.traverse((o) => { if (o.isMesh) o.material.envMapIntensity = 1.2; });
+  scene.add(obj);
+  const caja = new THREE.Box3().setFromObject(obj);
+  const tam = caja.getSize(new THREE.Vector3());
+  renderer.setSize(ancho, alto);
+  camera.aspect = ancho / alto;
+  const e = THREE.MathUtils.degToRad(v.elev), g = THREE.MathUtils.degToRad(v.giro);
+  const enPantallaAncho = Math.abs(tam.x * Math.cos(g)) + Math.abs(tam.z * Math.sin(g));
+  const enPantallaAlto = tam.z * Math.sin(e) + tam.x * Math.abs(Math.sin(g)) * Math.sin(e) + tam.y * Math.cos(e);
+  const w = campo ? campo / 1000 : Math.max(enPantallaAncho * 1.12, enPantallaAlto * 1.2 * camera.aspect) / v.zoom;
+  const d = w / camera.aspect / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const centro = caja.getCenter(new THREE.Vector3());
+  if (v.foco) centro.x += (v.foco * tam.x) / 2;
+  camera.position.set(Math.sin(g) * Math.cos(e), Math.sin(e), Math.cos(g) * Math.cos(e)).multiplyScalar(d).add(centro);
+  camera.up.set(0, v.elev > 89 ? 0 : 1, v.elev > 89 ? -1 : 0);
+  camera.lookAt(centro);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  scene.remove(obj);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.listo = true;
+</script>
+</body>

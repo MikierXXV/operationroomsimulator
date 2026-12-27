@@ -52,23 +52,53 @@ Añade el campo `credit`; aparecerá automáticamente en el panel **"Créditos d
 ## Modelos propios (`propios/`)
 
 Autoría propia: modelados por código en Blender 5.3 para este proyecto, sin copiar modelos, fotos ni
-texturas de nadie. Las fotos de catálogo se miraron solo para medir. Se regeneran con:
+texturas de nadie. Las fotos de catálogo se miraron solo para medir. Se regeneran con (una llamada por
+pieza; después, `cuantizar.mjs`):
 
 ```
-blender-launcher --background --factory-startup --python scripts/blender/portaagujas.py -- <ruta absoluta>/portaagujas.glb
-blender-launcher --background --factory-startup --python scripts/blender/adson.py -- <ruta absoluta>/adson-con-dientes.glb
+blender-launcher --background --factory-startup --python scripts/blender/<script>.py -- <ruta absoluta>/<fichero>.glb [variante]
+node scripts/blender/cuantizar.mjs public/assets/instruments/propios/*.glb
 python -I scripts/blender/medir.py public/assets/instruments/propios/*.glb
 ```
 
 Convenio (en `scripts/blender/comun.py`): metros a tamaño real, Y arriba, tumbado, puntas hacia +X y
-anillas hacia −X, origen en el centro. Sin texturas ni compresión.
+anillas hacia −X, las curvas hacia +Z, origen en el centro, una pieza por GLB. Límites: 8.000
+triángulos y 200 KB por pieza; el conjunto de la sutura, por debajo de 1,2 MB (hoy 0,93).
 
-| Fichero | Instrumento | Triángulos | KB |
-|---|---|---|---|
-| `portaagujas.glb` | Portaagujas de Mayo-Hegar, 16 cm, con insertos de carburo (anillas doradas) | 5.468 | 151 |
-| `adson-con-dientes.glb` | Pinza de Adson con dientes 1×2, 12 cm | 3.332 | 86 |
+| Fichero | Instrumento | Script y variante | Triángulos | KB |
+|---|---|---|---|---|
+| `portaagujas.glb` | Mayo-Hegar 16 cm con insertos de carburo (anillas doradas) | `portaagujas` | 4.504 | 102 |
+| `adson-con-dientes.glb` | Adson con dientes 1×2, 12 cm | `adson` | 4.942 | 107 |
+| `adson-sin-dientes.glb` | Adson sin dientes, 12 cm | `adson` `sin-dientes` | 4.846 | 110 |
+| `mosquito-curvo.glb` | Halsted-Mosquito curva, 12,5 cm | `hemostaticas` `mosquito` | 4.528 | 105 |
+| `kelly-curva.glb` | Kelly curva, 14 cm | `hemostaticas` `kelly` | 4.336 | 95 |
+| `tijera-mayo-recta.glb` | Tijera de Mayo recta, 17 cm | `tijeras` `mayo` | 3.876 | 77 |
+| `tijera-metzenbaum.glb` | Tijera de Metzenbaum curva, 18 cm | `tijeras` `metzenbaum` | 3.876 | 77 |
+| `separador-farabeuf.glb` | Separador de Farabeuf, 15 cm (una pieza del par) | `farabeuf` | 848 | 13 |
+| `jeringa-etiquetada.glb` | Jeringa de 5 ml con aguja, «Anestésico local» | `jeringa` | 2.572 | 74 |
+| `jeringa-sin-etiqueta.glb` | La misma, sin etiqueta | `jeringa` `sin-etiqueta` | 2.300 | 65 |
+| `sutura-monofilamento.glb` | Sobre de nylon 3-0 con aguja 3/8 | `sutura` | 2.867 | 82 |
 
-Los GLB de antes (`surgical_instrument.glb`, `wenschel_hemostat.glb`) se conservan.
+Gasas (con y sin marca radiopaca), contador de agujas, paño fenestrado y cápsula de suero van en
+código, en `src/scene/instrumentModels.ts`. Los GLB de antes se conservan.
+
+### Receta
+
+Piezas comunes: `comun.py` (mallas, materiales, textura de cepillado, exportación) y `anillado.py`
+(anillas, vástagos, caja, remache, cremallera, mandíbulas y hojas).
+
+- **Material.** Acero satinado: metal 1, color (0,27 · 0,28 · 0,30), rugosidad 0,27 con variación
+  suave a lo largo (textura generada de 64×64 con semilla fija, proyectada en plano: una repetición
+  cada 48 mm). Sin variación el acero parece plástico; con mucha, sucio. El dorado y los huecos
+  oscuros son materiales aparte.
+- **Biseles.** Caras planas con chaflán corto y modificador de normales ponderadas al exportar: la
+  cara queda plana y el brillo se dobla solo en el canto.
+- **Articulación de caja.** Bloque de costados casi rectos y testas a escuadra, ranura lateral oscura,
+  remache enrasado y dos juntas en diagonal por donde cruza la rama macho.
+- **Cremallera.** Dos lengüetas solapadas con dientes de sierra y un surco oscuro al pie de cada uno.
+  La de abajo asoma más, para que se lea en planta.
+- **Anillas.** Tubo sobre elipse de 32 × 25 mm exteriores, con arranque que engorda hacia el vástago.
+- **Cuantización.** `cuantizar.mjs` deja posiciones en 16 bits y normales en 8 (−30 % de peso).
 
 ### Medidas (mm) y su origen
 
@@ -89,7 +119,7 @@ publica 15 cm, escalada a 16.
 | Vástagos (ancho) | 4,8 a 3,5 | F |
 | Anillas, exterior | 32 × 25 | F |
 | Separación entre centros de anillas, cerrado | 36 | E |
-| Cremallera: dos lengüetas solapadas, 3 dientes de 0,85 por rama, paso 1,5 | — | F (número); medidas E |
+| Cremallera: dos lengüetas solapadas, 3 dientes visibles de 1,35, paso 1,7 | — | F (número); medidas E |
 | Inserto de carburo: placa de 13,5 con estriado cruzado de paso 0,9 y 0,26 de relieve | — | E: estrías más gruesas que las reales, para que se vean |
 | Anillas y arranque dorados | — | Aspecto habitual de los de carburo: [ficha de distribuidor](https://vubu-medical.de/en/surgical-instruments/mayo-hegar-needle-holder-width-tungsten-carbid-inserts-16-0cm.html) |
 
@@ -105,6 +135,19 @@ Pinza de Adson, sobre la [FST 11027-12](https://finescience.com/adson-forceps-1x
 | Grueso de cada rama | 1,1–1,45 | F |
 | Dientes (1 arriba, 2 abajo, separados 1,5 entre centros) | ≈2 de alto | E: mayores que los reales, para que se vean |
 | Separación entre puntas en reposo | ≈8 | E |
+
+Resto de la sutura. **T** = talla comercial habitual, no cotejada con una ficha concreta; lo demás de
+estas piezas (anchos, gruesos, anillas, dientes) es **E**, estimado a ojo.
+
+| Pieza | Medidas (mm) | Origen |
+|---|---|---|
+| Mosquito curva | largo 125; boca fina estriada en toda su longitud | T / E |
+| Kelly curva | largo 140; más gruesa, estriada solo en la mitad distal | T / E |
+| Mayo recta | largo 170; hoja de 3 de grueso, abierta 3° por rama | T / E |
+| Metzenbaum curva | largo 180; hoja fina y corta, vástagos largos | T / E |
+| Farabeuf | largo 150; palas de 10,5 y 16 de ancho, 21 y 34 de fondo | T / E |
+| Jeringa 5 ml | largo total 127 con aguja | E |
+| Sobre de sutura | 100 × 62; aguja 3/8 de 19 mm, hilo de 75 cm (rotulado) | E |
 
 Sin comprobar con un instrumentista. Las estrías van en geometría, sin textura. Con `abierto` tras la
 ruta de salida, `portaagujas.py` genera las ramas abiertas; solo sirve para la hoja de revisión

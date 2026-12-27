@@ -21,13 +21,16 @@ LADO, CAPAS, SEP, N = 100.0, 5, 2.6, 18
 
 def tela():
     """Trama: hilos claros y huecos más oscuros, sin transparencia."""
-    tam, paso = 128, 128 / 12
+    # Tejido abierto y fino, hilos sueltos y huecos en sombra: con la trama gorda parecía un paño.
+    tam, paso = 256, 256 / 34
+    azar = random.Random(11)
+    grueso = [azar.uniform(0.34, 0.56) for _ in range(34)]
     pix = []
     for y in range(tam):
         for x in range(tam):
-            tx, ty = x % paso < paso * 0.62, y % paso < paso * 0.62
-            v = 0.93 if tx and ty else 0.80 if tx or ty else 0.52
-            pix += [v, v * 0.995, v * 0.955, 1.0]
+            tx, ty = x % paso < paso * grueso[int(x / paso) % 34], y % paso < paso * grueso[int(y / paso) % 34]
+            v = 0.96 if tx and ty else 0.88 if tx or ty else 0.50
+            pix += [v, v * 0.995, v * 0.965, 1.0]
     img = bpy.data.images.new('trama', tam, tam, alpha=True)
     img.pixels = pix
     img.pack()
@@ -104,6 +107,17 @@ def main():
                                                                       largo if borde == 1 else -largo)
         z = alto(x, y, capa_k)
         c.barrido('hilo', [(x, y, z, 0.45, 0.4), (x + dx, y + dy, z - 0.3, 0.3, 0.3)], hilo, n=4)
+    # El hilo radiopaco azul (el que se ve en la radiografía), tejido en la capa de arriba con un cabo
+    # fuera. Fuente: Lohmann & Rauscher Setpack 10 × 10, 17 hilos, con hilo azul de sulfato de bario.
+    azul = c.material('radiopaco', (0.01, 0.10, 0.55), 0.6, metal=0.0)
+    ancho_capa = LADO - 1.4 * (CAPAS - 1)
+    cinta = []
+    for k in range(19):
+        x = -mitad + 6.0 + (ancho_capa - 6.0 + 7.0) * k / 18
+        y = 14.0 + math.sin(k * 0.9) * 2.2
+        z = alto(min(x, -mitad + ancho_capa), y, CAPAS - 1) + 0.7 - max(0.0, x - (-mitad + ancho_capa)) * 0.5
+        cinta.append((x, y, z, 1.9, 1.0))
+    c.barrido('radiopaco', cinta, azul, n=6)
     c.exportar('gasa', ruta)
 
 

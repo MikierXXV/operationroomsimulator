@@ -69,7 +69,8 @@ def main():
     ruta = c.salida()
     tipo = 'hoja' if 'hoja' in sys.argv else 'mango'
     c.limpiar()
-    acero = c.acero()
+    # El mango, plano y ancho, se veía apagado: un punto más claro.
+    acero = c.metal('acero_satinado', (0.36, 0.37, 0.40)) if 'mango' in sys.argv else c.acero()
     sombra = c.material('grabado', (0.05, 0.05, 0.06), 0.55)
     (hoja if tipo == 'hoja' else mango)(acero, sombra)
     c.exportar('bisturi-mango-3' if tipo == 'mango' else 'hoja-10', ruta)

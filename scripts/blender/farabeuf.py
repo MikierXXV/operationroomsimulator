@@ -2,8 +2,8 @@
 
 ... -- <salida.glb>
 
-Las dos palas doblan hacia el mismo lado y son de distinto ancho y fondo. Descansa inclinado, para que
-desde arriba se vean a la vez la cara de la pletina y los dos dobleces.
+Las dos palas doblan hacia el mismo lado y son de distinto ancho y fondo. Descansa de cara, con las palas
+hacia arriba, para que desde arriba se vean a la vez la pletina ancha y los dos dobleces.
 """
 import math
 import os
@@ -12,12 +12,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 import comun as c
 
 LARGO, GRUESO, RADIO = 150.0, 2.2, 5.5
-INCLINA = math.radians(55)   # la cara de la pletina respecto a la mesa
+INCLINA = math.radians(-28)   # la pletina se ofrece a la cámara del juego (negativo: hacia quien mira)
 
 
 def recorrido():
@@ -46,13 +46,13 @@ def recorrido():
 def main():
     ruta = c.salida()
     c.limpiar()
-    # Más mate que el resto: una cara plana tan grande se quemaba con el brillo de los demás.
-    # Sin la textura de cepillado: sobre una cara tan ancha las vetas parecían un fallo.
-    acero = c.material('acero_mate', (0.25, 0.26, 0.28), 0.22)
+    # El mismo tono que el resto del acero, pero sin la textura de cepillado: sobre una cara tan ancha
+    # las vetas parecían un fallo.
+    acero = c.material('acero_liso', (0.34, 0.35, 0.38), 0.27)
     pts = recorrido()
-    # La cara ancha mira a quien juega y las palas se van hacia atrás, apoyadas en la mesa.
-    ancho_eje = Vector((0, math.cos(INCLINA), math.sin(INCLINA)))
-    fondo_eje = Vector((0, math.sin(INCLINA), -math.cos(INCLINA)))
+    # La pletina, de cara a quien juega; las dos palas suben dobladas.
+    ancho_eje = Vector((0, math.cos(INCLINA), -math.sin(INCLINA)))
+    fondo_eje = Vector((0, math.sin(INCLINA), math.cos(INCLINA)))
     secciones = []
     for i, (x, b, w) in enumerate(pts):
         ant, sig = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
@@ -67,14 +67,9 @@ def main():
     # Acanaladura del mango, a lo largo, donde apoyan los dedos.
     for u in (-2.0, 2.0):
         for x0 in (-26.0,):
-            base = fondo_eje * (-GRUESO / 2 - 0.02)
+            base = fondo_eje * (GRUESO / 2 + 0.02)
             v = [Vector((x, 0, 0)) + base + ancho_eje * (u + d) for x in (x0, x0 + 52.0) for d in (-0.45, 0.45)]
-            c.poliedro('canal', v, [(0, 1, 3, 2)], c.material('canal', (0.10, 0.11, 0.12), 0.3))
-    # Apoyado de costado, para que desde arriba se lea la C. Va horneado en la malla: con
-    # `glbRotation` en la ficha la caja del juego sale inflada y la pieza flota.
-    for ob in bpy.context.scene.collection.objects:
-        if ob.type == 'MESH':
-            ob.data.transform(Matrix.Rotation(math.radians(35), 4, 'X'))
+            c.poliedro('canal', v, [(0, 1, 3, 2)], c.material('canal', (0.16, 0.17, 0.19), 0.3))
     c.exportar('separador-farabeuf', ruta)
 
 

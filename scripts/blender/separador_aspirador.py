@@ -20,8 +20,8 @@ INCLINA = math.radians(38)   # la cara de la cinta respecto a la mesa: se ve la 
 
 
 def deaver():
-    # Más mate que el resto, como el Farabeuf: una cara ancha y plana se quema.
-    acero = c.material('acero_mate', (0.25, 0.26, 0.28), 0.24)
+    # El mismo tono que el resto del acero, liso como el Farabeuf.
+    acero = c.material('acero_liso', (0.34, 0.35, 0.38), 0.27)
     pts = []   # (x, fondo de la curva, ancho)
     r0 = 9.0   # gancho corto del extremo del mango
     for i in range(9):

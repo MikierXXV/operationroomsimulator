@@ -38,29 +38,38 @@ def babcock(acero, sombra, valle):
     # (avance, separación del eje, mitad del alto del lazo)
     lomo = [(0.0, 2.0, 1.4), (0.14, 2.6, 1.8), (0.34, 5.2, 3.2), (0.56, 7.4, 4.6), (0.74, 7.0, 5.6),
             (0.88, 4.4, 6.0), (0.96, 1.9, 5.8), (1.0, 1.2, 5.4)]
-    pasos = 16
+    pasos = 20
     for lado in (1, -1):
-        bordes = {1: [], -1: []}
+        # Cada mandíbula es una pletina forjada, inclinada hacia fuera, con una ventana en medio: maciza
+        # donde nace y en la boca.
+        tiras = {1: [], -1: []}
         for i in range(pasos + 1):
             u = i / pasos
             x = ini + largo * u
             y = c.interpolar([(p[0], p[1]) for p in lomo], u)
             h = c.interpolar([(p[0], p[2]) for p in lomo], u)
-            # El lazo va inclinado hacia fuera: así el hueco se ve también desde arriba.
+            # Más tumbada en el vientre (se ve la cara desde arriba) y casi de pie en la boca.
+            g = math.radians(c.interpolar([(0, 35), (0.55, 62), (0.85, 40), (1, 10)], u))
+            ancho_eje = Vector((0, lado * math.sin(g), math.cos(g)))
+            normal = Vector((0, lado * math.cos(g), -math.sin(g)))
+            ventana = h * 0.3 * c.interpolar([(0.14, 0.0), (0.34, 1.0), (0.82, 1.0), (0.92, 0.0)], u)
+            centro = Vector((x, lado * y, 0.0))
             for s in (1, -1):
-                sesgo = s * h * 0.55
-                bordes[s].append((x, lado * (y + sesgo * min(1.0, u * 2.2) * (1 - max(0.0, u - 0.9) * 6)), s * h * 0.8, 3.0,
-                                  2.2))
+                dentro, fuera = ventana, max(h * 1.02, ventana + 1.2)
+                tiras[s].append([centro + ancho_eje * (s * v) + normal * w
+                                 for v, w in ((dentro, -0.75), (fuera - 0.35, -0.9), (fuera, -0.4), (fuera, 0.4),
+                                              (fuera - 0.35, 0.9), (dentro, 0.75))])
         for s in (1, -1):
-            c.barrido('lazo', bordes[s], acero, n=10, exponente=2.6)
-        # La boca: barra transversal roma que une los dos bordes, con sus estrías.
-        arriba, abajo = Vector(bordes[1][-1][:3]), Vector(bordes[-1][-1][:3])
-        c.barrido('boca', [(abajo.x - 0.8, abajo.y + (arriba.y - abajo.y) * t, abajo.z + (arriba.z - abajo.z) * t,
-                            5.0, 2.4) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], acero, n=10, exponente=3.0)
-        for k in range(1, 9):
-            t = k / 9
-            p = abajo.lerp(arriba, t)
-            c.barrido('estria', [(p.x - 3.0, p.y - lado * 0.2, p.z + 1.25, 0.7, 0.6), (p.x + 1.4, p.y - lado * 0.2, p.z + 1.25, 0.7, 0.6)],
+            c.loft('mandibula', tiras[s], acero, 45)
+        # La boca: barra roma que cierra la ventana, con estrías finas.
+        ancho_eje = Vector((0, lado * math.sin(math.radians(10)), math.cos(math.radians(10))))
+        punta_h = c.interpolar([(p[0], p[2]) for p in lomo], 1.0) * 1.1
+        boca = [(punta - 1.0, lado * 1.2 + ancho_eje.y * v, ancho_eje.z * v, 4.2, 2.2)
+                for v in (-punta_h, -punta_h / 2, 0.0, punta_h / 2, punta_h)]
+        c.barrido('boca', boca, acero, n=10, exponente=3.0)
+        for k in range(-3, 4):
+            p = Vector((punta - 1.0, lado * 1.2, 0.0)) + ancho_eje * (punta_h * k / 4)
+            c.barrido('estria', [(p.x - 2.0, p.y, p.z + 1.15, 0.45, 0.35), (p.x + 1.4, p.y, p.z + 1.15, 0.45, 0.35)],
                       valle, n=6)
     a.caja(acero, sombra, x0, x1, eje, 8.6, 6.4, grueso)
 
@@ -80,9 +89,10 @@ def backhaus(acero, sombra, valle):
         # El garfio: sale abriéndose y se cierra en redondo hasta la punta, en el plano de la mesa.
         o = -lado
         # Entreabierta: con las puntas juntas se leía como un aro y no como dos garfios.
-        camino = [(22.0, 2.4, 4.6), (27.0, 6.8, 4.5), (33.0, 11.6, 4.1), (40.0, 14.2, 3.6), (47.0, 13.6, 2.8),
-                  (52.0, 11.0, 1.9), (54.5, 7.6, 1.1), (55.0, 4.6, 0.25)]
-        c.barrido('garfio', [(x, o * y, z * max(0.0, 1 - (x - 30) / 20), d, d) for x, y, d in camino], acero, n=12,
+        camino = [(22.0, 2.4, 4.6), (27.0, 6.8, 4.5), (33.0, 11.4, 4.1), (40.0, 13.4, 3.6), (46.0, 12.2, 2.9),
+                  (50.0, 8.6, 2.3), (52.6, 3.6, 1.8), (55.0, -1.4, 1.3), (57.0, -5.0, 0.3)]
+        # Cerrada: las puntas se cruzan, una por encima de la otra.
+        c.barrido('garfio', [(x, o * y, z * max(0.55, 1 - (x - 30) / 20), d, d) for x, y, d in camino], acero, n=12,
                   exponente=2.2)
     a.tornillo(acero, sombra, eje, 2.5, 2.1)
 

@@ -12,7 +12,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
-from mathutils import Vector
+import bpy
+from mathutils import Matrix, Vector
 
 import comun as c
 
@@ -133,6 +134,12 @@ def main():
     else:
         dientes(acero)
     talon(acero, sombra)
+    if lisa:
+        # Sin dientes no hay punta que la delate: girada sobre su eje enseña las dos ramas abiertas y no
+        # parece un mango de bisturí. Horneado en la malla, para que la caja del juego no salga inflada.
+        for ob in bpy.context.scene.collection.objects:
+            if ob.type == 'MESH':
+                ob.data.transform(Matrix.Rotation(math.radians(44), 4, 'X'))
     c.exportar('adson-sin-dientes' if lisa else 'adson-con-dientes', ruta)
 
 

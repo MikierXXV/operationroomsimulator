@@ -38,9 +38,16 @@ def main():
         c.prisma('boton', [(x0, -4.4), (x0 + 12, -4.4), (x0 + 14, 0.0), (x0 + 12, 4.4), (x0, 4.4)], 5.8, 8.8, mat,
                  bisel=1.1, segmentos=2)
     eje('refuerzo', [(-76, 4.6, 4.6), (-68, 6.0, 6.0), (-61, 8.6, 8.4)], gris, exponente=2.0)
-    camino = [(-75, 0, 0), (-90, 3, -1.5), (-95, 18, -2.5), (-78, 30, -2.5), (-45, 30, -2.5), (-10, 24, -2.5),
-              (12, 30, -2.5), (8, 40, -2.0), (-30, 41, -1.0), (-62, 39, -2.5), (-80, 44, -2.5)]
+    camino = [(-75, 0, 0), (-88, 3, -1.5), (-92, 18, -2.5), (-76, 30, -2.5), (-45, 30, -2.5), (-10, 24, -2.5),
+              (12, 30, -2.5), (8, 40, -2.0), (-30, 42, -1.0), (-56, 40, -2.5)]
     c.barrido('cable', [(p.x, p.y, p.z, 3.8, 3.8) for p in suave(camino, 6)], cable, n=8, exponente=2.0)
+    # El cable acaba en su clavija de tres patillas, la que va al generador.
+    for nombre, tramo, mat in (('clavija_refuerzo', [(-55, 4.6), (-62, 7.0)], gris),
+                               ('clavija', [(-61.5, 9.5), (-64, 11.0), (-78, 11.0), (-80, 9.5)], cuerpo)):
+        c.barrido(nombre, [(x, 40.0, -2.0, d, d * 0.8) for x, d in tramo], mat, n=14, exponente=3.0)
+    for dy in (-3.0, 0.0, 3.0):
+        c.barrido('patilla', [(-79.5, 40.0 + dy, -2.0, 1.6, 1.6), (-87.0, 40.0 + dy, -2.0, 1.6, 1.6)], acero, n=8,
+                  exponente=2.0)
     c.exportar('electrobisturi', ruta)
 
 

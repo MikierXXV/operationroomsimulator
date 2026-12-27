@@ -79,7 +79,7 @@ triángulos y 200 KB por pieza; el conjunto de la sutura, por debajo de 1,2 MB (
 | `jeringa-sin-etiqueta.glb` | La misma, sin etiqueta | `jeringa` `sin-etiqueta` | 2.300 | 65 |
 | `sutura-monofilamento.glb` | Sobre de nylon 3-0 con aguja 3/8 | `sutura` | 2.959 | 85 |
 | `babcock.glb` | Babcock 16 cm | `anillas_resto` `babcock` | 6.890 | 135 |
-| `pinza-campo.glb` | Pinza de campo de Backhaus, 11 cm, entreabierta | `anillas_resto` `backhaus` | 3.734 | 74 |
+| `pinza-campo.glb` | Pinza de campo de Backhaus, 11 cm, cerrada, puntas cruzadas | `anillas_resto` `backhaus` | 3.734 | 74 |
 | `bisturi-mango-3.glb` | Mango de bisturí nº 3, 12,5 cm | `bisturi` `mango` | 752 | 26 |
 | `hoja-10.glb` | Hoja nº 10 sobre su envoltorio abierto (10 cm) | `bisturi` `hoja` | 363 | 18 |
 | `sutura-seda.glb` | Sobre de seda 3-0 | `sutura` `seda` | 3.063 | 88 |
@@ -156,7 +156,7 @@ estas piezas (anchos, gruesos, anillas, dientes) es **E**, estimado a ojo.
 |---|---|---|
 | Mosquito curva | largo 125, punta 1,1, presa 20 estriada entera | P, [FST 13009-12](https://www.finescience.com/en-US/halsted-mosquito-hemostats/13009-12); lo demás E |
 | Kelly curva | largo 140, presa 22 estriada solo en la mitad distal. La punta mide 1,9 (la ficha dice 1,5) | P, [FST 13019-14](https://www.finescience.com/en-US/kelly-hemostats/13019-14); lo demás E |
-| Mayo recta | largo 170; hoja de 3 de grueso, abierta 3° por rama | T / E |
+| Mayo recta | largo 170; hoja de 3 de grueso, abierta 3,4° por rama, hojas montadas | T / E |
 | Metzenbaum curva | largo 180; hoja fina y corta, vástagos largos | T / E |
 | Farabeuf | largo 150; palas de 10,5 y 16 de ancho, 21 y 34 de fondo | T / E |
 | Jeringa 5 ml | largo total 127 con aguja | E |
@@ -184,9 +184,11 @@ Largo total cotejado con ficha (los anchos, gruesos y detalles son estimados a o
 | Backhaus | 11 cm | [KLS Martin 13-913-11-07](https://www.klsmartin.com/shop/en/products/product/13-913-11-07/) |
 | Deaver | 25 mm de hoja, 30 cm | [Vubu](https://vubu-medical.de/en/surgical-instruments/deaver-retractor-width-25mm-30-0cm.html) |
 | Yankauer | 27 cm | [UNICEF s0760800](https://supply.unicef.org/s0760800.html) |
-| Satterlee | 29 cm | [MSF 77-04-29](https://unicat.msf.org/cat/product/14248) |
+| Satterlee | 29 cm, hoja de 21 | [MSF 77-04-29](https://unicat.msf.org/cat/product/14248) |
 
-Sin ficha (talla habitual o estimado): mango nº 3, hoja nº 10, electrobisturí, gasa y sobres de sutura.
+Sin ficha (talla habitual o estimado): mango nº 3, hoja nº 10, electrobisturí, gasa y sobres de sutura. La gasa
+lleva el hilo radiopaco azul, como las de [Lohmann & Rauscher](https://www.lohmann-rauscher.com/en/products/or-products/setpack-or-dressing-materials-system/setpack-gauze-swabs-x-ray-detectable/)
+(17 hilos, sulfato de bario); su trama se dibuja más gruesa que la real para que se vea.
 
 ## Modelos CC BY 4.0 verificados (descargables en Sketchfab)
 

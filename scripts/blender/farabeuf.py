@@ -11,7 +11,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
-from mathutils import Vector
+import bpy
+from mathutils import Matrix, Vector
 
 import comun as c
 
@@ -69,6 +70,11 @@ def main():
             base = fondo_eje * (-GRUESO / 2 - 0.02)
             v = [Vector((x, 0, 0)) + base + ancho_eje * (u + d) for x in (x0, x0 + 52.0) for d in (-0.45, 0.45)]
             c.poliedro('canal', v, [(0, 1, 3, 2)], c.material('canal', (0.10, 0.11, 0.12), 0.3))
+    # Apoyado de costado, para que desde arriba se lea la C. Va horneado en la malla: con
+    # `glbRotation` en la ficha la caja del juego sale inflada y la pieza flota.
+    for ob in bpy.context.scene.collection.objects:
+        if ob.type == 'MESH':
+            ob.data.transform(Matrix.Rotation(math.radians(35), 4, 'X'))
     c.exportar('separador-farabeuf', ruta)
 
 

@@ -1,6 +1,6 @@
-"""Sutura monofilamento no absorbible: el sobre, con la aguja curva 3/8 y su hilo azul encima.
+"""Sobres de sutura, con la aguja curva 3/8 y su hilo encima: nylon (azul), seda (negra) y Vicryl (violeta).
 
-... -- <salida.glb>
+... -- <salida.glb> [seda|vicryl]
 """
 import math
 import os
@@ -60,16 +60,30 @@ def suave(control, pasos=8):
     return fuera + [Vector(control[-1])]
 
 
+VARIANTES = {
+    # nombre, color de la banda, color del hilo, texto grande, material, tipo, papel del sobre
+    'nylon': ('sutura-monofilamento', (0.02, 0.09, 0.42), (0.01, 0.10, 0.60), 'NYLON', 'MONOFILAMENTO',
+              'NO ABSORBIBLE · AZUL · 75 cm', (0.80, 0.81, 0.80)),
+    'seda': ('sutura-seda', (0.012, 0.012, 0.015), (0.006, 0.006, 0.007), 'SEDA', 'SEDA TRENZADA',
+             'NO ABSORBIBLE · NEGRA · 75 cm', (0.50, 0.68, 0.80)),
+    'vicryl': ('sutura-vicryl', (0.20, 0.025, 0.36), (0.22, 0.02, 0.42), 'VICRYL', 'POLIGLACTINA 910',
+               'ABSORBIBLE · VIOLETA · 70 cm', (0.80, 0.78, 0.82)),
+}
+
+
 def main():
     ruta = c.salida()
+    nombre, banda, color_hilo, grande, sustancia, clase, papel_color = VARIANTES[
+        next((v for v in ('seda', 'vicryl') if v in sys.argv), 'nylon')]
     c.limpiar()
     acero = c.acero()
-    papel = c.material('papel', (0.80, 0.81, 0.80), 0.7, metal=0.0)
+    papel = c.material('papel', papel_color, 0.7, metal=0.0)
+    blanco = c.material('blanco', (0.80, 0.81, 0.80), 0.7, metal=0.0)
     lamina = c.material('lamina', (0.55, 0.57, 0.60), 0.35, metal=0.6)
-    azul = c.material('azul', (0.02, 0.09, 0.42), 0.45, metal=0.0)
+    azul = c.material('banda', banda, 0.45, metal=0.0)
     tinta = c.material('tinta', (0.02, 0.02, 0.025), 0.7, metal=0.0)
     carton = c.material('carton', (0.62, 0.55, 0.40), 0.85, metal=0.0)
-    hilo = c.material('hilo', (0.01, 0.10, 0.60), 0.3, metal=0.0)
+    hilo = c.material('hilo', color_hilo, 0.3, metal=0.0)
     redondo = [(-W / 2, -H / 2 + 2), (-W / 2 + 2, -H / 2), (W / 2 - 2, -H / 2), (W / 2, -H / 2 + 2),
                (W / 2, H / 2 - 2), (W / 2 - 2, H / 2), (-W / 2 + 2, H / 2), (-W / 2, H / 2 - 2)]
     c.prisma('sobre', redondo, 0.0, 0.9, lamina, bisel=0.25, segmentos=1)
@@ -82,19 +96,19 @@ def main():
     c.poliedro('muesca', [(W / 2 - 3, H / 2 - 9, 1.02), (W / 2, H / 2 - 12, 1.02), (W / 2, H / 2 - 6, 1.02)],
                [(0, 1, 2)], tinta)
     plano('banda', -W / 2 + 5, W / 2 - 9, H / 2 - 19, H / 2 - 4, 1.05, azul)
-    rotulo('3-0', W / 2 - 30, H / 2 - 11.5, 1.12, 11.0, papel)
-    rotulo('NYLON', -W / 2 + 8, H / 2 - 11.5, 1.12, 11.0, papel)
+    rotulo('3-0', W / 2 - 30, H / 2 - 11.5, 1.12, 11.0, blanco)
+    rotulo(grande, -W / 2 + 8, H / 2 - 11.5, 1.12, 11.0, blanco)
     x = -W / 2 + 8
     # Pocas líneas y grandes: es lo que se llega a leer en la mesa.
-    rotulo('MONOFILAMENTO', x, 7.0, 1.08, 6.8, tinta)
-    rotulo('NO ABSORBIBLE · AZUL · 75 cm', x, 0.2, 1.08, 4.2, tinta)
+    rotulo(sustancia, x, 7.0, 1.08, 6.8, tinta)
+    rotulo(clase, x, 0.2, 1.08, 4.2, tinta)
     rotulo('AGUJA 3/8 · 19 mm · CORTANTE', x, -5.4, 1.08, 4.2, tinta)
     rotulo('ESTÉRIL · ÓXIDO DE ETILENO', x, -21.0, 1.08, 2.8, tinta)
     rotulo('LOTE A0000', x, -24.6, 1.08, 2.8, tinta)
     rotulo('CAD 2030-01', x, -27.6, 1.08, 2.8, tinta)
     # El cartón portasuturas: recoge el hilo y sujeta la aguja, y sobre él se ve el acero.
     c.prisma('cartera', [(5.0, -27.0), (37.0, -27.0), (39.0, -25.0), (39.0, -10.0), (37.0, -8.0),
-                         (5.0, -8.0), (3.0, -10.0), (3.0, -25.0)], 1.0, 0.7, carton, bisel=0.2, segmentos=1)
+                         (5.0, -8.0), (3.0, -10.0), (3.0, -25.0)], 1.0, 0.7 if nombre == 'sutura-monofilamento' else 1.04, carton, bisel=0.2, segmentos=1)
     # Solapa de apertura en el extremo, con su pliegue.
     plano('solapa', -W / 2 - 4.5, -W / 2 + 0.2, -11.0, 11.0, 0.5, papel)
     plano('pliegue', -W / 2 - 0.3, -W / 2 + 0.3, -H / 2 + 2, H / 2 - 2, 1.04, lamina)
@@ -108,7 +122,8 @@ def main():
     camino = [cola, (cola[0] - 1.5, cola[1] - 2.5, 2.4), (9, -24, 2.0), (20, -25.5, 1.9), (32, -24, 1.9),
               (36, -18, 1.9), (31, -12, 1.9), (18, -10.5, 2.0), (9, -12, 2.0), (6.5, -18, 2.0), (11, -23, 2.1)]
     tubo('hilo', suave(camino), 0.45, hilo, n=5)
-    c.exportar('sutura-monofilamento', ruta)
+    c.exportar(nombre, ruta)
 
 
-main()
+if __name__ == "__main__":
+    main()

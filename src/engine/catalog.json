@@ -1,23 +1,23 @@
 {
   "instruments": [
-    { "id": "scalpel-3", "name": "Mango de bisturí nº3", "category": "corte", "placeholderColor": "#c7ccd1", "description": "Mango para hojas del nº10 al 15.", "glb": "assets/instruments/surgical_instrument.glb", "glbPart": 2, "credit": { "author": "ferofluid", "license": "CC BY 4.0", "url": "https://sketchfab.com/3d-models/surgical-instrument-2971a44d334b45ff926792e92a6bcee7" } },
-    { "id": "blade-10", "name": "Hoja de bisturí nº10", "category": "corte", "placeholderColor": "#dfe4e8", "description": "Hoja curva para incisión de piel." },
+    { "id": "scalpel-3", "name": "Mango de bisturí nº3", "category": "corte", "placeholderColor": "#c7ccd1", "description": "Mango para hojas del nº10 al 15.", "glb": "assets/instruments/propios/bisturi-mango-3.glb", "glbLength": 0.125 },
+    { "id": "blade-10", "name": "Hoja de bisturí nº10", "category": "corte", "placeholderColor": "#dfe4e8", "description": "Hoja curva para incisión de piel.", "glb": "assets/instruments/propios/hoja-10.glb", "glbLength": 0.1 },
     { "id": "mayo-scissors", "name": "Tijera de Mayo", "category": "corte", "placeholderColor": "#b9c0c7", "description": "Corte de tejidos resistentes y suturas.", "glb": "assets/instruments/propios/tijera-mayo-recta.glb", "glbLength": 0.1685 },
     { "id": "metzenbaum-scissors", "name": "Tijera de Metzenbaum", "category": "corte", "placeholderColor": "#aeb6bd", "description": "Disección fina de tejidos delicados.", "glb": "assets/instruments/propios/tijera-metzenbaum.glb", "glbLength": 0.1783 },
     { "id": "kelly-forceps", "name": "Pinza de Kelly", "category": "pinza", "placeholderColor": "#9aa3ab", "description": "Hemostasia, clampaje de vasos.", "glb": "assets/instruments/propios/kelly-curva.glb", "glbLength": 0.1397 },
     { "id": "mosquito-forceps", "name": "Pinza mosquito", "category": "pinza", "placeholderColor": "#8f99a1", "description": "Hemostasia de vasos pequeños.", "glb": "assets/instruments/propios/mosquito-curvo.glb", "glbLength": 0.1246 },
     { "id": "adson-forceps", "name": "Pinza de Adson", "category": "pinza", "placeholderColor": "#a7afb6", "description": "Sujeción de tejido con dientes finos.", "glb": "assets/instruments/propios/adson-con-dientes.glb", "glbLength": 0.12 },
-    { "id": "babcock-forceps", "name": "Pinza de Babcock", "category": "pinza", "placeholderColor": "#96a0a8", "description": "Sujeción atraumática de vísceras." },
+    { "id": "babcock-forceps", "name": "Pinza de Babcock", "category": "pinza", "placeholderColor": "#96a0a8", "description": "Sujeción atraumática de vísceras.", "glb": "assets/instruments/propios/babcock.glb", "glbLength": 0.161 },
     { "id": "needle-holder", "name": "Portaagujas", "category": "sutura", "placeholderColor": "#c2b280", "description": "Sujeta la aguja durante la sutura.", "glb": "assets/instruments/propios/portaagujas.glb", "glbLength": 0.16 },
-    { "id": "suture-silk", "name": "Sutura de seda", "category": "sutura", "placeholderColor": "#3a3a3a", "description": "Hilo de sutura no absorbible." },
-    { "id": "suture-vicryl", "name": "Sutura Vicryl", "category": "sutura", "placeholderColor": "#8e44ad", "description": "Hilo de sutura absorbible." },
+    { "id": "suture-silk", "name": "Sutura de seda", "category": "sutura", "placeholderColor": "#3a3a3a", "description": "Hilo de sutura no absorbible.", "glb": "assets/instruments/propios/sutura-seda.glb", "glbLength": 0.1045 },
+    { "id": "suture-vicryl", "name": "Sutura Vicryl", "category": "sutura", "placeholderColor": "#8e44ad", "description": "Hilo de sutura absorbible.", "glb": "assets/instruments/propios/sutura-vicryl.glb", "glbLength": 0.1045 },
     { "id": "retractor-farabeuf", "name": "Separador de Farabeuf", "category": "separador", "placeholderColor": "#b0b8bf", "description": "Separación superficial de bordes.", "glb": "assets/instruments/propios/separador-farabeuf.glb", "glbLength": 0.1526 },
-    { "id": "retractor-deaver", "name": "Separador de Deaver", "category": "separador", "placeholderColor": "#a3abb2", "description": "Separación profunda de vísceras." },
-    { "id": "gauze", "name": "Gasa", "category": "consumible", "placeholderColor": "#f2f2ea", "description": "Absorción y limpieza del campo." },
-    { "id": "suction-yankauer", "name": "Aspirador de Yankauer", "category": "aspiracion", "placeholderColor": "#d9dde1", "description": "Aspiración de fluidos del campo." },
-    { "id": "towel-clamp", "name": "Pinza de campo (Backhaus)", "category": "fijacion", "placeholderColor": "#9299a0", "description": "Fija los paños quirúrgicos." },
-    { "id": "electrocautery", "name": "Electrobisturí", "category": "corte", "placeholderColor": "#e6c34a", "description": "Corte y coagulación por electricidad." },
-    { "id": "bone-saw", "name": "Sierra ósea", "category": "traumatologia", "placeholderColor": "#c0c6cc", "description": "Corte de hueso (no usar en abdomen).", "glb": "assets/instruments/surgical_saw.glb", "credit": { "author": "normal|studio", "license": "CC BY 4.0", "url": "https://sketchfab.com/3d-models/surgical-saw-14fc8a0f46144779bb038e881e072f47" } }
+    { "id": "retractor-deaver", "name": "Separador de Deaver", "category": "separador", "placeholderColor": "#a3abb2", "description": "Separación profunda de vísceras.", "glb": "assets/instruments/propios/separador-deaver.glb", "glbLength": 0.252 },
+    { "id": "gauze", "name": "Gasa", "category": "consumible", "placeholderColor": "#f2f2ea", "description": "Absorción y limpieza del campo.", "glb": "assets/instruments/propios/gasa.glb", "glbLength": 0.1095 },
+    { "id": "suction-yankauer", "name": "Aspirador de Yankauer", "category": "aspiracion", "placeholderColor": "#d9dde1", "description": "Aspiración de fluidos del campo.", "glb": "assets/instruments/propios/aspirador-yankauer.glb", "glbLength": 0.278 },
+    { "id": "towel-clamp", "name": "Pinza de campo (Backhaus)", "category": "fijacion", "placeholderColor": "#9299a0", "description": "Fija los paños quirúrgicos.", "glb": "assets/instruments/propios/pinza-campo.glb", "glbLength": 0.11 },
+    { "id": "electrocautery", "name": "Electrobisturí", "category": "corte", "placeholderColor": "#e6c34a", "description": "Corte y coagulación por electricidad.", "glb": "assets/instruments/propios/electrobisturi.glb", "glbLength": 0.194 },
+    { "id": "bone-saw", "name": "Sierra ósea", "category": "traumatologia", "placeholderColor": "#c0c6cc", "description": "Corte de hueso (no usar en abdomen).", "glb": "assets/instruments/propios/sierra-osea.glb", "glbLength": 0.29 }
   ],
   "operations": [
     {

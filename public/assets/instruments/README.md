@@ -78,6 +78,17 @@ triángulos y 200 KB por pieza; el conjunto de la sutura, por debajo de 1,2 MB (
 | `jeringa-etiquetada.glb` | Jeringa de 5 ml con aguja, «Anestésico local» | `jeringa` | 2.572 | 74 |
 | `jeringa-sin-etiqueta.glb` | La misma, sin etiqueta | `jeringa` `sin-etiqueta` | 2.300 | 65 |
 | `sutura-monofilamento.glb` | Sobre de nylon 3-0 con aguja 3/8 | `sutura` | 2.959 | 85 |
+| `babcock.glb` | Babcock 16 cm | `anillas_resto` `babcock` | 6.890 | 135 |
+| `pinza-campo.glb` | Pinza de campo de Backhaus, 11 cm, entreabierta | `anillas_resto` `backhaus` | 3.734 | 74 |
+| `bisturi-mango-3.glb` | Mango de bisturí nº 3, 12,5 cm | `bisturi` `mango` | 752 | 26 |
+| `hoja-10.glb` | Hoja nº 10 sobre su envoltorio abierto (10 cm) | `bisturi` `hoja` | 363 | 18 |
+| `sutura-seda.glb` | Sobre de seda 3-0 | `sutura` `seda` | 3.063 | 88 |
+| `sutura-vicryl.glb` | Sobre de Vicryl 3-0 | `sutura` `vicryl` | 3.007 | 87 |
+| `separador-deaver.glb` | Separador de Deaver, hoja de 25 mm | `separador_aspirador` `deaver` | 620 | 9 |
+| `aspirador-yankauer.glb` | Cánula de Yankauer, 27 cm | `separador_aspirador` `yankauer` | 3.520 | 65 |
+| `electrobisturi.glb` | Lápiz de electrobisturí con pala y cable | `electrobisturi` | 2.348 | 49 |
+| `sierra-osea.glb` | Sierra de Satterlee, 29 cm | `sierra` | 5.244 | 121 |
+| `gasa.glb` | Gasa de 10 × 10 cm doblada | `gasa` | 5.040 | 97 |
 
 Gasas (con y sin marca radiopaca), contador de agujas, paño fenestrado y cápsula de suero van en
 código, en `src/scene/consumiblesSutura.ts`. Los GLB de antes se conservan.
@@ -155,6 +166,28 @@ Sin comprobar con un instrumentista. Las estrías van en geometría, sin textura
 ruta de salida, `portaagujas.py` genera las ramas abiertas; solo sirve para la hoja de revisión
 (`docs/plan/capturas/piloto/cap.mjs` y `hoja.py`), no se publica.
 
+### El resto del catálogo
+
+Para generarlos por la cola de render (desde cualquier carpeta):
+
+```
+QUIEN=<nombre> RAM_MIN=1.2 ESPERA_MIN=30 node C:/Users/migue/videos-cortos/reel/pesado.mjs <ruta>/scripts/blender/lanzar.mjs "bisturi|hoja-10.glb|hoja"
+```
+
+`lamina.py` dibuja `docs/plan/instrumentos-resto.png` (todo el catálogo a la misma escala).
+
+Largo total cotejado con ficha (los anchos, gruesos y detalles son estimados a ojo):
+
+| Pieza | Medida | Ficha |
+|---|---|---|
+| Babcock | 16 cm | [KLS Martin 30-196-16-07](https://www.klsmartin.com/shop/en/products/product/30-196-16-07) |
+| Backhaus | 11 cm | [KLS Martin 13-913-11-07](https://www.klsmartin.com/shop/en/products/product/13-913-11-07/) |
+| Deaver | 25 mm de hoja, 30 cm | [Vubu](https://vubu-medical.de/en/surgical-instruments/deaver-retractor-width-25mm-30-0cm.html) |
+| Yankauer | 27 cm | [UNICEF s0760800](https://supply.unicef.org/s0760800.html) |
+| Satterlee | 29 cm | [MSF 77-04-29](https://unicat.msf.org/cat/product/14248) |
+
+Sin ficha (talla habitual o estimado): mango nº 3, hoja nº 10, electrobisturí, gasa y sobres de sutura.
+
 ## Modelos CC BY 4.0 verificados (descargables en Sketchfab)
 
 Descarga (cuenta gratuita) con **"Download 3D model" → glTF/GLB**, guarda el `.glb` aquí y
@@ -172,7 +205,7 @@ añade `glb` + `credit` en el catálogo:
 Buscar más (filtro descargable + CC BY/CC0 ya aplicado):
 https://sketchfab.com/search?q=surgical+instrument&type=models&downloadable=true&licenses=322a749bcfa841b29dff1e8a1bb74b0b&licenses=7c23a1ba438d4306920229c12afcb5f9
 
-## Los 10 instrumentos que siguen sin GLB
+## Fuentes de modelos ajenos (histórico: hoy todo el catálogo tiene modelo)
 
 Con `glbPart`, **bajar un set rinde mucho más que buscar pieza a pieza**. Por orden de utilidad:
 

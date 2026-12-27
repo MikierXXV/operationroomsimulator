@@ -248,7 +248,7 @@ def exportar(nombre, ruta):
     ob.modifiers.new('normales', 'WEIGHTED_NORMAL').keep_sharp = True
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=ruta, export_format='GLB', use_selection=True,
-                              export_yup=True, export_apply=True, export_texcoords=con_textura)
+                              export_yup=True, export_apply=True, export_texcoords=con_textura or bool(ob.data.uv_layers))
     medidas = ' x '.join(f'{(b - a) / MM:.1f}' for a, b in zip(mins, maxs))
     print(f'PIEZA {nombre}: {medidas} mm, {len(ob.data.loop_triangles)} triangulos, '
           f'{os.path.getsize(ruta) / 1024:.0f} KB -> {ruta}')

@@ -9,9 +9,11 @@ import { CREDITO_SALA } from './scene/room';
 import { Hud } from './ui/Hud';
 import { InstrumentInspector } from './ui/InstrumentInspector';
 import { OrientationGate } from './ui/OrientationGate';
-import type { EngineState, InputStatus, Instrument, Pointer } from './types/contracts';
-import type { EstadoMesa, Imprevisto, Modo } from './engine/mesa/tipos';
-import type { IdVista } from './scene/mesas';
+import type { EngineState, InputStatus, Pointer } from './types/contracts';
+import type { Imprevisto } from './engine/mesa/tipos';
+import { ProgresoMesa } from './engine/ProgresoMesa';
+import { formatoTiempo, PartidaMesa } from './ui/mesa/PartidaMesa';
+import { nombreInsignia } from './ui/mesa/pantallas';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const video = document.getElementById('webcam') as HTMLVideoElement;
@@ -59,15 +61,33 @@ const inspector = new InstrumentInspector(appRoot, () => {
   if (ultimoInspeccionado) scene.pulseInstrument(ultimoInspeccionado);
 });
 
-/** Solo con las dos mesas montadas. */
-let instrumentosMesa: Record<string, Instrument> = {};
-let modoMesa: Modo = 'aprender';
+/** La operación que se prepara en las dos mesas. */
+const OPERACION_MESA = 'skin-suture';
+const progresoMesa = new ProgresoMesa();
+const partida = new PartidaMesa({
+  raiz: appRoot,
+  scene,
+  progreso: progresoMesa,
+  mirar: (unidad) => {
+    if (!inspector.isOpen()) openInspector(unidad);
+  },
+  alSalir: () => {
+    inspector.close();
+    handUi.reposo();
+    scene.setNombres(hud.nombresVisibles);
+    hud.render(engine.getState());
+  },
+  siguiente: () => {
+    const op = engine.getNextOperation(OPERACION_MESA);
+    return op ? { texto: `Nivel ${op.level ?? ''} · ${op.name} →`, ir: () => engine.selectOperation(op.id) } : null;
+  },
+});
 
 /** Última pieza abierta en la ficha, para poder señalarla en la mesa al cerrarla. */
 let ultimoInspeccionado: string | null = null;
 
 function openInspector(id: string): void {
-  const inst = scene.mesas ? instrumentoDeMesa(id) : engine.getInstrument(id);
+  const inst = scene.mesas ? partida.instrumento(id) : engine.getInstrument(id);
   if (!inst) return;
   ultimoInspeccionado = id;
   inspector.open(inst);
@@ -100,7 +120,34 @@ const hud = new Hud(hudRoot, (id) => engine.getInstrument(id), {
   getNextOperation: () => engine.getNextOperation(),
 });
 hud.setOperations(engine.getOperations());
-hud.setCredits(engine.getInstruments());
+const { datos } = partida;
+const todos = Object.values(datos.instrumentos);
+hud.setCredits(todos);
+const operacionMesa = datos.operaciones[OPERACION_MESA];
+hud.setMesa(
+  () => {
+    const p = progresoMesa.get(OPERACION_MESA);
+    return {
+      id: OPERACION_MESA,
+      nombre: operacionMesa.nombre,
+      nivel: operacionMesa.nivel,
+      especialidad: operacionMesa.especialidad,
+      aprendida: p?.aprendida ?? false,
+      mejor: p?.mejor ?? null,
+      ultimos: (p?.ultimos ?? []).map((u) => ({ ...u, tiempo: formatoTiempo(u.elapsedMs) })),
+      insignias: (p?.insignias ?? []).map(nombreInsignia),
+      // La marca de la versión anterior se enseña aparte: no es un examen de las dos mesas.
+      antigua: progress.get(OPERACION_MESA)?.bestScore ?? null,
+      perfiles: Object.values(datos.perfiles),
+      perfil: operacionMesa.perfil,
+      sinBromas: progresoMesa.sinBromas,
+      onModo: (modo, perfil) => partida.empezar(OPERACION_MESA, modo, { perfil }),
+      onAcerca: () => partida.acercaDe(operacionMesa),
+      onSinBromas: (valor) => progresoMesa.setSinBromas(valor),
+    };
+  },
+  todos.filter((i) => i.glb?.includes('/propios/')).map((i) => i.name),
+);
 // El decorado solo se acredita si de verdad se ha cargado: si el `.glb` falta y se juega con la sala
 // propia, citar a su autor sería falso.
 void scene.whenRoomLoaded().then((info) => {
@@ -342,6 +389,7 @@ const girarAviso = new OrientationGate(appRoot, () => scene.encuadreCompleto(), 
     // gire el teléfono a mitad de partida.
     if (tapado) engine.pausarReloj();
     else engine.reanudarReloj();
+    partida.pausar(tapado);
     hud.render(engine.getState());
   },
 });
@@ -377,116 +425,15 @@ if (import.meta.env.DEV) {
     },
   };
 
-  // Entrada provisional a las dos mesas (`?mesa=aprender|examen[&semilla=][&imprevisto=]`). La
-  // sustituye el menú de modos.
+  // Atajo de desarrollo a las dos mesas, para repetir una partida concreta:
+  // `?mesa=aprender|examen[&semilla=][&imprevisto=]`.
+  Object.assign((window as unknown as Record<string, object>).__sim, { partida, progresoMesa });
   const consulta = new URLSearchParams(location.search);
   const modo = consulta.get('mesa');
-  if (modo === 'aprender' || modo === 'examen') void arrancarMesas(modo, consulta);
-}
-
-async function arrancarMesas(modo: Modo, consulta: URLSearchParams): Promise<void> {
-  const [{ MotorMesa }, { cargar }, { BotonesPieza }] = await Promise.all([
-    import('./engine/mesa/MotorMesa'),
-    import('./engine/mesa/cargar'),
-    import('./interaction/BotonesPieza'),
-  ]);
-  const datos = cargar();
-  const operacion = datos.operaciones['skin-suture'];
-  const perfil = datos.perfiles[operacion.perfil];
-  modoMesa = modo;
-  instrumentosMesa = datos.instrumentos;
-
-  let estado: EstadoMesa | null = null;
-  const motor = new MotorMesa(
-    {
-      onStateChange: (nuevo) => {
-        estado = nuevo;
-        scene.mesas?.pintar(nuevo);
-        if (nuevo.resultado) {
-          const { nota, aprobado, errores } = nuevo.resultado;
-          botones.avisar(`Nota ${nota} · ${aprobado ? 'aprobado' : 'suspenso'} · ${errores.length} fallos`, true);
-        } else if (nuevo.interrupcion) {
-          botones.avisar('Te han interrumpido: pulsa «Reanudar»', true);
-        }
-      },
-    },
-    {
-      datos,
-      operacion: operacion.id,
-      modo,
+  if (modo === 'aprender' || modo === 'examen') {
+    partida.empezar(OPERACION_MESA, modo, {
       semilla: consulta.has('semilla') ? Number(consulta.get('semilla')) : undefined,
       imprevisto: (consulta.get('imprevisto') as Imprevisto | null) ?? undefined,
-    },
-  );
-
-  const elegida = () => scene.mesas?.seleccion() ?? null;
-  const ver = (vista: IdVista): void => {
-    scene.verMesa(vista);
-    botones.marcarVista(vista);
-  };
-  const botones: import('./interaction/BotonesPieza').BotonesPieza = new BotonesPieza(appRoot, {
-    onVista: ver,
-    onGirar: () => scene.mesas?.girar(),
-    onMirar: () => {
-      const s = elegida();
-      if (s && !inspector.isOpen()) openInspector(s.unidad);
-    },
-    onPasar: () => scene.mesas?.pasar(),
-  });
-
-  appRoot.classList.add('modo-mesas');
-  estado = motor.getEstado();
-  scene.montarMesas(
-    {
-      perfil,
-      instrumentos: datos.instrumentos,
-      rasgos: datos.rasgos,
-      modo,
-      ordenes: motor,
-      onSeleccion: () => botones.haySeleccion(!!elegida()),
-      onAviso: (texto) => botones.avisar(texto),
-    },
-    estado,
-  );
-  ver('auxiliar');
-
-  if (modo === 'aprender') {
-    let nombres = false;
-    const boton = botones.anadir('Nombres', () => {
-      nombres = !nombres;
-      boton.setAttribute('aria-pressed', String(nombres));
-      scene.setNombres(nombres);
     });
   }
-  botones.anadir('Contar', () => {
-    const s = elegida();
-    if (s) motor.contar(s.unidad);
-  });
-  botones.anadir('Total', () => {
-    const s = elegida();
-    const grupo = s && operacion.piezas.find((p) => p.instrumento === s.instrumento)?.cuenta;
-    if (!grupo || grupo === 'varios') return botones.avisar('Elige una pieza que se cuente');
-    const n = estado!.recuento[grupo].senaladas.length;
-    motor.declararTotal(grupo, n);
-    botones.avisar(`Total declarado de ${grupo}: ${n}`);
-  });
-  botones.anadir('Devolver', () => {
-    const s = elegida();
-    if (s) motor.devolver(s.unidad);
-  });
-  botones.anadir('Reanudar', () => {
-    const exigido = perfil.recuento.trasInterrupcion;
-    motor.reanudarRecuento(exigido === 'cualquiera' ? 'seguir' : exigido);
-    botones.avisar('Recuento reanudado');
-  });
-  botones.anadir('Terminar', () => void motor.terminar());
-
-  const sim = (window as unknown as Record<string, Record<string, unknown>>).__sim;
-  sim.motor = motor;
-}
-
-function instrumentoDeMesa(id: string): Instrument | undefined {
-  const instrumento = instrumentosMesa[scene.mesas?.instrumentoDe(id) ?? ''];
-  // En examen la ficha enseña la pieza, no la nombra.
-  return instrumento && modoMesa === 'examen' ? { ...instrumento, name: '', description: '' } : instrumento;
 }

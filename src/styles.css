@@ -884,13 +884,112 @@ html, body {
   flex-direction: column;
   gap: 4px;
 }
-.mesa-extra {
+.mesa-elegida {
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text-dim);
+  background: var(--panel);
+  border-radius: 8px;
+  /* Alto fijo de dos líneas: los botones no se mueven al elegir otra pieza. */
+  height: 33px;
+  overflow: hidden;
+}
+.mesa-barra {
+  position: absolute;
+  z-index: 11;
   top: 4px;
   left: 8px;
-  right: auto;
-  width: auto;
-  flex-direction: row;
+  display: flex;
+  gap: 10px;
 }
+.mesa-grupo { display: flex; gap: 2px; }
+.mesa-pie {
+  position: absolute;
+  z-index: 11;
+  left: 8px;
+  right: 154px;
+  bottom: 4px;
+  height: 104px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.25;
+  /* La franja no roba toques a la mesa; lo que lleva dentro, sí los recibe. */
+  pointer-events: none;
+}
+.mesa-pie > * {
+  pointer-events: auto;
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 2px 8px;
+  flex: none;
+}
+.mesa-pie-cab { display: flex; gap: 12px; flex-wrap: wrap; align-self: flex-start; font-size: 13px; color: var(--text-dim); }
+.mesa-reloj { color: var(--text); font-variant-numeric: tabular-nums; }
+.mesa-fila { display: flex; align-items: center; gap: 8px; }
+.mesa-fila .mesa-btn { flex: none; }
+.mesa-objetivo { flex: 1; font-weight: 600; font-size: 14px; }
+.mesa-porque {
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mesa-porque.entero { white-space: normal; overflow: visible; }
+.mesa-voz { font-size: 13px; font-style: italic; color: #cdeee9; align-self: flex-start; }
+.mesa-total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mesa-total .mesa-btn { min-width: 46px; }
+.mesa-paso { font-size: 18px; }
+.mesa-numero { min-width: 34px; text-align: center; font-size: 20px; font-weight: 700; }
+.mesa-fin { border-color: var(--accent); font-weight: 700; }
+.mesa-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: rgb(3, 10, 12, 0.72);
+  pointer-events: auto;
+}
+.mesa-ventana {
+  width: min(560px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px;
+  background: var(--bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+}
+.mesa-ventana h2 { margin: 0 0 6px; font-size: 19px; }
+.mesa-ventana-cuerpo { overflow-y: auto; min-height: 0; font-size: 14px; }
+.mesa-ventana-cuerpo p { margin: 6px 0; }
+.mesa-ventana-cuerpo .hud-score { font-size: 40px; margin: 0; }
+.mesa-ventana-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mesa-ventana-acciones .hud-btn { flex: 1 1 150px; width: auto; margin: 0; }
+.mesa-fuentes, .mesa-repaso { margin: 4px 0; padding-left: 18px; }
+.mesa-fuentes a { color: var(--accent); }
+.mesa-repaso li { margin-bottom: 6px; }
+.mesa-repaso li.grave { color: #ffb3a8; }
+.mesa-repaso small { display: block; color: var(--text-dim); font-size: 12px; }
+.mesa-desglose { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.mesa-desglose th { text-align: left; font-weight: 400; }
+.mesa-desglose td { text-align: right; font-variant-numeric: tabular-nums; }
+.mesa-insignias { display: flex; flex-wrap: wrap; gap: 6px; }
+.hud-modos { display: flex; gap: 6px; margin-top: 8px; }
+.hud-modos .hud-btn { flex: 1; margin: 0; }
+.hud-modos .hud-btn[aria-pressed='true'] { border-color: var(--accent); }
+.hud-opcard-mesa { cursor: default; }
+.inspector-name:empty, .inspector-desc:empty { display: none; }
+.modo-mesas .gestos-aviso,
+.modo-mesas .hud-credits { display: none; }
 .mesa-btn {
   min-height: 44px;
   padding: 4px 8px;
@@ -943,6 +1042,30 @@ html, body {
 .modo-mesas #webcam { left: 4px; bottom: 4px; width: 104px; max-height: 80px; }
 @media (max-height: 500px) {
   .mesa-botones { width: 84px; top: 52px; }
-  .mesa-extra { width: auto; top: 4px; }
   .mesa-btn { font-size: 12px; padding: 2px 4px; }
+  .mesa-barra { gap: 5px; left: 4px; }
+  .mesa-barra .mesa-btn { min-width: 44px; }
+  .mesa-pie { right: 92px; height: 62px; font-size: 12px; }
+  .mesa-pie-cab { font-size: 12px; }
+  /* El circulante habla arriba, entre la barra y «Usar manos»: abajo le quitaría alto a la mesa. */
+  .mesa-pie > .mesa-voz {
+    position: fixed;
+    top: 4px;
+    left: 376px;
+    right: 112px;
+    max-height: 46px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .mesa-ventana { padding: 8px 12px; }
+  .mesa-ventana-cuerpo .hud-score { font-size: 28px; }
+  .mesa-ventana-acciones { margin-top: 6px; gap: 6px; }
+  .mesa-ventana-acciones .hud-btn { flex: 1 1 110px; font-size: 12px; min-height: 44px; padding: 4px 8px; }
+  /* No hay alto para todo: el porqué se abre con su botón. */
+  .mesa-porque:not(.entero) { display: none; }
+  .mesa-objetivo { font-size: 12px; }
+  .mesa-pizarra { font-size: 12px; }
 }
+/* Con la cámara, la franja deja sitio a la vista de la webcam. */
+#hud.modo-manos ~ .mesa-pie { left: 112px; }

@@ -17,6 +17,27 @@ const STATUS_LABEL: Record<InputStatus, string> = {
   'mouse-only': '🖱️ Modo ratón',
 };
 
+/** Lo que enseña la tarjeta de una operación de la mesa nueva (formato 2) y lo que hace. */
+export interface TarjetaMesa {
+  id: string;
+  nombre: string;
+  nivel: number;
+  especialidad: string;
+  aprendida: boolean;
+  mejor: { nota: number; aprobado: boolean } | null;
+  /** El más reciente primero. */
+  ultimos: { nota: number; aprobado: boolean; tiempo: string; semilla: number }[];
+  insignias: string[];
+  /** Mejor nota de la versión anterior, que solo medía la selección. */
+  antigua: number | null;
+  perfiles: { id: string; nombre: string }[];
+  perfil: string;
+  sinBromas: boolean;
+  onModo: (modo: 'aprender' | 'examen', perfil: string) => void;
+  onAcerca: () => void;
+  onSinBromas: (valor: boolean) => void;
+}
+
 /**
  * HUD declarativo: recibe el estado del motor y lo pinta. Toda interacción sale
  * por HudCallbacks (no toca el motor directamente). Resuelve nombres de
@@ -33,6 +54,9 @@ export class Hud {
   private lastState: EngineState | null = null;
   private operations: Operation[] = [];
   private credited: Instrument[] = [];
+  private propios: string[] = [];
+  private mesa: (() => TarjetaMesa) | null = null;
+  private perfilElegido: string | null = null;
   /** Atribución del decorado (el quirófano), separada de la del instrumental. */
   private sceneCredit: { nombre: string; author: string; license: string; url: string } | null = null;
   /** Nodo del cronómetro vivo; se refresca solo su texto, no el panel. */
@@ -60,6 +84,16 @@ export class Hud {
 
   setOperations(operations: Operation[]): void {
     this.operations = operations;
+  }
+
+  /** La operación que se juega en las dos mesas sustituye en el menú a la antigua del mismo id. */
+  setMesa(tarjeta: () => TarjetaMesa, modelosPropios: string[]): void {
+    this.mesa = tarjeta;
+    this.propios = modelosPropios;
+  }
+
+  get nombresVisibles(): boolean {
+    return this.nombres;
   }
 
   /** Registra los instrumentos con atribución (GLB CC-BY) para el panel de créditos. */
@@ -258,6 +292,9 @@ export class Hud {
       row.append(a, document.createTextNode(` — ${m.piezas.join(', ')}`));
       details.appendChild(row);
     }
+    if (this.propios.length) {
+      details.appendChild(el('div', 'hud-credit-row', `Modelos propios del juego: ${this.propios.join(', ')}`));
+    }
     return details;
   }
 
@@ -306,7 +343,12 @@ export class Hud {
     panel.appendChild(el('p', 'hud-dim', 'Prepara la mesa con los instrumentos correctos.'));
 
     const list = el('div', 'hud-oplist');
+    const mesa = this.mesa?.();
     this.operations.forEach((op, i) => {
+      if (mesa && op.id === mesa.id) {
+        list.appendChild(this.tarjetaMesa(mesa));
+        return;
+      }
       const piezas = new Set([
         ...op.required,
         ...(op.optional ?? []),
@@ -346,6 +388,84 @@ export class Hud {
     panel.appendChild(list);
     void state;
     return enCuerpo(panel);
+  }
+
+  /** Nivel con dos modos: la tarjeta no es un botón, los botones van dentro. */
+  private tarjetaMesa(m: TarjetaMesa): HTMLElement {
+    const bloque = el('div', 'hud-nivel-bloque');
+    const card = el('div', `hud-opcard hud-opcard-mesa ${m.mejor?.aprobado ? 'superado' : ''}`);
+    const cabecera = el('div', 'hud-opcard-cab');
+    cabecera.append(el('span', 'hud-nivel', `Nivel ${m.nivel}`), el('strong', '', m.nombre));
+    card.append(cabecera, el('span', '', `${m.especialidad} · Prepara las dos mesas`));
+
+    const marca = el('span', 'hud-marca');
+    const partes = [
+      m.aprendida ? '✔ Aprendida' : '',
+      m.mejor ? `${m.mejor.aprobado ? '✔ ' : ''}Mejor examen: ${m.mejor.nota}/100` : '',
+    ].filter(Boolean);
+    marca.textContent = partes.join(' · ') || 'Sin intentar';
+    card.appendChild(marca);
+    if (m.antigua !== null) {
+      card.appendChild(el('span', 'hud-dim', `Antes, solo selección: ${m.antigua}`));
+    }
+    if (m.insignias.length && !m.sinBromas) {
+      card.appendChild(el('span', 'hud-marca', m.insignias.map((i) => `🏅 ${i}`).join(' · ')));
+    }
+
+    let perfil = this.perfilElegido ?? m.perfil;
+    if (m.perfiles.length > 1) {
+      const fila = el('label', 'hud-dim', 'Hospital: ');
+      const select = document.createElement('select');
+      for (const p of m.perfiles) select.add(new Option(p.nombre, p.id, false, p.id === perfil));
+      select.onchange = () => {
+        perfil = this.perfilElegido = select.value;
+      };
+      fila.appendChild(select);
+      card.appendChild(fila);
+    }
+
+    const botones = el('div', 'hud-modos');
+    for (const [modo, texto, clase] of [
+      ['aprender', 'Aprender', m.aprendida ? 'hud-btn' : 'hud-btn primary'],
+      ['examen', 'Examen', m.aprendida ? 'hud-btn primary' : 'hud-btn'],
+    ] as const) {
+      const b = el('button', clase, texto) as HTMLButtonElement;
+      b.onclick = () => m.onModo(modo, perfil);
+      botones.appendChild(b);
+    }
+    card.appendChild(botones);
+
+    const extra = el('div', 'hud-modos');
+    const acerca = el('button', 'hud-btn', 'Acerca de') as HTMLButtonElement;
+    acerca.onclick = () => m.onAcerca();
+    const bromas = el('button', 'hud-btn', 'Sin bromas') as HTMLButtonElement;
+    bromas.setAttribute('aria-pressed', String(m.sinBromas));
+    bromas.onclick = () => {
+      m.onSinBromas(!m.sinBromas);
+      this.render(this.lastState);
+    };
+    extra.append(acerca, bromas);
+    card.appendChild(extra);
+    bloque.appendChild(card);
+
+    if (m.ultimos.length) {
+      const det = el('details', 'hud-historial') as HTMLDetailsElement;
+      det.appendChild(el('summary', '', `Exámenes (${m.ultimos.length})`));
+      const tabla = el('div', 'hud-historial-tabla');
+      m.ultimos.forEach((h) => {
+        const fila = el('div', `hud-historial-fila ${h.aprobado ? 'ok' : ''}`);
+        fila.append(
+          el('span', 'hud-historial-n', h.aprobado ? '✔' : '✘'),
+          el('span', 'hud-historial-nota', `${h.nota}/100`),
+          el('span', 'hud-historial-t', h.tiempo),
+          el('span', 'hud-historial-det', `partida ${h.semilla}`),
+        );
+        tabla.appendChild(fila);
+      });
+      det.appendChild(tabla);
+      bloque.appendChild(det);
+    }
+    return bloque;
   }
 
   /**

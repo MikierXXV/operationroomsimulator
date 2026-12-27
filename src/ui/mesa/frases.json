@@ -1,0 +1,16 @@
+{
+  "saludo": "Soy tu circulante. Tú señalas y yo apunto.",
+  "apuntado": "Apuntado: van {n} {grupo}.",
+  "yaApuntado": "Eso ya lo tengo apuntado.",
+  "total": "{n} {grupo}, en la pizarra.",
+  "devuelto": "Me lo llevo y te traigo otro.",
+  "interrupcion": "¡Perdona que te corte! Preguntan por teléfono. ¿Por dónde íbamos?",
+  "reanudado": "Vale, seguimos con el recuento.",
+  "bromas": [
+    "Yo apunto y tú señalas. Hoy no me quejo del reparto.",
+    "Esta pizarra ha visto más sumas que un colegio.",
+    "Si me pides un café, que sea fuera del campo estéril.",
+    "Orden en la mesa. En mi taquilla ya es otra historia.",
+    "Buen pulso. Yo sigo con mi rotulador."
+  ]
+}

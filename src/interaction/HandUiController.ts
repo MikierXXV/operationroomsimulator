@@ -235,5 +235,5 @@ function contenedorDesplazable(desde: Element | null): HTMLElement | null {
 function esInterfaz(el: Element | null): boolean {
   if (!el) return false;
   if (el.tagName === 'CANVAS' || el.tagName === 'VIDEO') return false;
-  return Boolean(el.closest('#hud, .inspector-overlay, .hud-credits, .mesa-botones'));
+  return Boolean(el.closest('#hud, .inspector-overlay, .hud-credits, .mesa-botones, .mesa-ui'));
 }

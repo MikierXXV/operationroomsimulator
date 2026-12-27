@@ -1,55 +1,46 @@
 /**
- * Botones de las dos mesas: qué mesa se mira y qué se hace con la pieza elegida (girar, mirar,
- * pasar). Van en DOM, así que valen igual con ratón, dedo y mano (`HandUiController` los reconoce por
- * `.mesa-botones`). La tecla R gira.
+ * Botones de la pieza elegida en las dos mesas: girar, mirar, pasar a la otra mesa, contar y devolver.
+ * El encabezado dice sobre qué pieza actúan. Van en DOM, así que valen igual con ratón, dedo y mano
+ * (`HandUiController` los reconoce por `.mesa-botones`). La tecla R gira.
  */
-import type { IdVista } from '../scene/mesas';
+import type { IdMesa } from '../engine/mesa/tipos';
 
 export interface AccionesBotones {
-  onVista: (vista: IdVista) => void;
   onGirar: () => void;
   onMirar: () => void;
   onPasar: () => void;
+  onContar: () => void;
+  onDevolver: () => void;
 }
 
-const VISTAS: [IdVista, string][] = [
-  ['auxiliar', 'Auxiliar'],
-  ['mayo', 'Mayo'],
-  ['ambas', 'Las dos'],
-];
-const AVISO_MS = 2600;
+export interface PiezaElegida {
+  /** Nombre a la vista; en examen no lo hay. */
+  nombre: string;
+  mesa: IdMesa;
+  contable: boolean;
+}
 
 export class BotonesPieza {
   private raiz = document.createElement('div');
-  private fila = document.createElement('div');
-  private aviso = document.createElement('div');
-  private vistas = new Map<IdVista, HTMLButtonElement>();
-  private acciones: HTMLButtonElement[] = [];
-  private temporizador: number | null = null;
+  private titulo = document.createElement('div');
+  private girar: HTMLButtonElement;
+  private mirar: HTMLButtonElement;
+  private pasar: HTMLButtonElement;
+  private contar: HTMLButtonElement;
+  private devolver: HTMLButtonElement;
 
   constructor(contenedor: HTMLElement, private cb: AccionesBotones) {
     this.raiz.className = 'mesa-botones';
-    this.fila.className = 'mesa-botones mesa-extra';
-    this.aviso.className = 'mesa-aviso';
-    this.aviso.setAttribute('role', 'status');
-
-    for (const [vista, texto] of VISTAS) {
-      const b = this.crear(texto, () => this.cb.onVista(vista));
-      b.classList.add('mesa-vista');
-      this.vistas.set(vista, b);
-      this.raiz.appendChild(b);
-    }
-    for (const [texto, accion] of [
-      ['↻ Girar', () => this.cb.onGirar()],
-      ['🔍 Mirar', () => this.cb.onMirar()],
-      ['⇄ Pasar', () => this.cb.onPasar()],
-    ] as [string, () => void][]) {
-      const b = this.crear(texto, accion);
-      this.acciones.push(b);
-      this.raiz.appendChild(b);
-    }
-    contenedor.append(this.raiz, this.fila, this.aviso);
-    this.haySeleccion(false);
+    this.titulo.className = 'mesa-elegida';
+    this.titulo.setAttribute('aria-live', 'polite');
+    this.raiz.appendChild(this.titulo);
+    this.girar = this.crear('↻ Girar', () => this.cb.onGirar());
+    this.mirar = this.crear('🔍 Mirar', () => this.cb.onMirar());
+    this.pasar = this.crear('⇄ A otra mesa', () => this.cb.onPasar());
+    this.contar = this.crear('✓ Contar', () => this.cb.onContar());
+    this.devolver = this.crear('↩ Devolver', () => this.cb.onDevolver());
+    contenedor.appendChild(this.raiz);
+    this.pintar(null);
     window.addEventListener('keydown', this.tecla);
   }
 
@@ -67,30 +58,19 @@ export class BotonesPieza {
       // Sin esto, la barra espaciadora volvería a pulsar el último botón.
       b.blur();
     };
+    this.raiz.appendChild(b);
     return b;
   }
 
-  /** Botón de la fila de arriba (lo que aún no tiene sitio propio en la interfaz). */
-  anadir(texto: string, accion: () => void): HTMLButtonElement {
-    const b = this.crear(texto, accion);
-    this.fila.appendChild(b);
-    return b;
+  pintar(p: PiezaElegida | null): void {
+    this.titulo.textContent = p ? p.nombre || 'Pieza elegida' : 'Toca una pieza';
+    for (const b of [this.girar, this.mirar, this.pasar, this.devolver]) b.disabled = !p;
+    this.contar.disabled = !p?.contable;
+    this.pasar.textContent = !p ? '⇄ A otra mesa' : p.mesa === 'auxiliar' ? '⇄ A la Mayo' : '⇄ A la auxiliar';
   }
 
-  marcarVista(vista: IdVista): void {
-    for (const [v, b] of this.vistas) b.setAttribute('aria-pressed', String(v === vista));
-  }
-
-  haySeleccion(si: boolean): void {
-    for (const b of this.acciones) b.disabled = !si;
-  }
-
-  avisar(texto: string, fijo = false): void {
-    if (this.temporizador !== null) window.clearTimeout(this.temporizador);
-    this.aviso.textContent = texto;
-    this.aviso.classList.add('visible');
-    this.temporizador = fijo
-      ? null
-      : window.setTimeout(() => this.aviso.classList.remove('visible'), AVISO_MS);
+  destruir(): void {
+    window.removeEventListener('keydown', this.tecla);
+    this.raiz.remove();
   }
 }

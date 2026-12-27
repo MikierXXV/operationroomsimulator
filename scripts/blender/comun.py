@@ -1,5 +1,7 @@
 """Piezas comunes de los instrumentos propios.
 
+La receta de los instrumentos de anillas está en anillado.py.
+
 Convenio de todos los GLB propios: metros a tamaño real, Y arriba, tumbado, puntas hacia +X y
 anillas hacia -X, las curvas hacia +Z, origen en el centro, un GLB por pieza.
 
@@ -10,6 +12,7 @@ Uso: blender-launcher --background --factory-startup --python <pieza>.py -- <sal
 """
 import math
 import os
+import random
 import sys
 
 import bmesh
@@ -33,9 +36,71 @@ def material(nombre, color, rugosidad, metal=1.0):
     return m
 
 
+def cepillado():
+    """Textura de cepillado, la misma para todo el metal: vetas a lo largo (U) y manchas suaves.
+
+    Canales glTF: G = rugosidad, B = metal. Semilla fija, así que sale igual en cada ejecución.
+    """
+    if 'cepillado' in bpy.data.images:
+        return bpy.data.images['cepillado']
+    ancho, alto = 64, 64   # 128 de alto pesaba unos 8 KB más en cada GLB sin que se notara
+    azar = random.Random(7)
+    vetas = [azar.uniform(-1, 1) for _ in range(alto)]
+    nudos = [[azar.uniform(-1, 1) for _ in range(5)] for _ in range(9)]
+    pix = []
+    for j in range(alto):
+        for i in range(ancho):
+            x, y = i / ancho * 4, j / alto * 4
+            a, b = int(x), int(y)
+            fx, fy = x - a, y - b
+            n = lambda p, q: nudos[q % 4][p % 4]
+            mancha = (n(a, b) * (1 - fx) + n(a + 1, b) * fx) * (1 - fy) + (n(a, b + 1) * (1 - fx) + n(a + 1, b + 1) * fx) * fy
+            rugo = 0.265 + 0.028 * vetas[j] + 0.035 * mancha
+            pix += [0.0, min(max(rugo, 0.2), 0.45), 1.0, 1.0]
+    img = bpy.data.images.new('cepillado', ancho, alto, alpha=True)
+    img.colorspace_settings.name = 'Non-Color'
+    img.pixels = pix
+    img.pack()
+    return img
+
+
+def metal(nombre, color, ajuste=0.0):
+    """Metal cepillado. `ajuste` suma rugosidad (con el factor de glTF, que multiplica)."""
+    m = material(nombre, color, 1.0)
+    nodos, enlaces = m.node_tree.nodes, m.node_tree.links
+    b = nodos['Principled BSDF']
+    tex = nodos.new('ShaderNodeTexImage')
+    tex.image = cepillado()
+    sep = nodos.new('ShaderNodeSeparateColor')
+    enlaces.new(tex.outputs['Color'], sep.inputs['Color'])
+    salida_g = sep.outputs['Green']
+    if ajuste:
+        mult = nodos.new('ShaderNodeMath')
+        mult.operation = 'MULTIPLY'
+        mult.inputs[1].default_value = 1.0 + ajuste
+        enlaces.new(salida_g, mult.inputs[0])
+        salida_g = mult.outputs[0]
+    enlaces.new(salida_g, b.inputs['Roughness'])
+    enlaces.new(sep.outputs['Blue'], b.inputs['Metallic'])
+    return m
+
+
 def acero():
     # Más oscuro que el acero real: el visor y la mesa lo iluminan fuerte y con 0.6 salía blanco.
-    return material('acero_satinado', (0.27, 0.28, 0.30), 0.21)
+    return metal('acero_satinado', (0.27, 0.28, 0.30))
+
+
+def loft(nombre, secciones, mat, angulo=38.0):
+    """Sólido entre secciones cerradas con el mismo número de puntos (Vector en mm), con tapas."""
+    bm = bmesh.new()
+    anillos = [[bm.verts.new(p * MM) for p in s] for s in secciones]
+    n = len(secciones[0])
+    for a, b in zip(anillos, anillos[1:]):
+        for j in range(n):
+            bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+    bm.faces.new(anillos[0])
+    bm.faces.new(anillos[-1])
+    return _malla(nombre, bm, mat, angulo)
 
 
 def _malla(nombre, bm, mat, angulo_canto=40.0):
@@ -172,9 +237,18 @@ def exportar(nombre, ruta):
     for v in ob.data.vertices:
         v.co -= centro
     ob.data.calc_loop_triangles()
+    # Proyección plana para el cepillado: U a lo largo de la pieza, una repetición cada 48 mm.
+    con_textura = 'cepillado' in bpy.data.images
+    if con_textura:
+        capa = ob.data.uv_layers.new(name='UVMap')
+        for lazo in ob.data.loops:
+            p = ob.data.vertices[lazo.vertex_index].co / MM
+            capa.data[lazo.index].uv = (p.x / 48.0, (p.y + p.z * 1.7) / 6.0)
+    # Normales ponderadas: las caras planas quedan planas y el brillo se dobla solo en los biseles.
+    ob.modifiers.new('normales', 'WEIGHTED_NORMAL').keep_sharp = True
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=ruta, export_format='GLB', use_selection=True,
-                              export_yup=True, export_apply=True, export_texcoords=False)
+                              export_yup=True, export_apply=True, export_texcoords=con_textura)
     medidas = ' x '.join(f'{(b - a) / MM:.1f}' for a, b in zip(mins, maxs))
     print(f'PIEZA {nombre}: {medidas} mm, {len(ob.data.loop_triangles)} triangulos, '
           f'{os.path.getsize(ruta) / 1024:.0f} KB -> {ruta}')

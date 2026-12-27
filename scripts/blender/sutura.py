@@ -1,0 +1,107 @@
+"""Sutura monofilamento no absorbible: el sobre, con la aguja curva 3/8 y su hilo azul encima.
+
+... -- <salida.glb>
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import bpy
+from mathutils import Vector
+
+import comun as c
+
+W, H = 100.0, 62.0
+
+
+def plano(nombre, x0, x1, y0, y1, z, mat):
+    c.poliedro(nombre, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(0, 1, 2, 3)], mat)
+
+
+def rotulo(texto, x, y, z, tam, mat):
+    curva = bpy.data.curves.new('texto', 'FONT')
+    curva.font = bpy.data.fonts.load('C:/Windows/Fonts/arialbd.ttf')
+    curva.body, curva.size, curva.resolution_u = texto, tam, 1
+    curva.align_y = 'CENTER'
+    tmp = bpy.data.objects.new('texto', curva)
+    bpy.context.scene.collection.objects.link(tmp)
+    malla = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    c.poliedro('rotulo', [(v.co.x + x, v.co.y + y, z) for v in malla.vertices],
+               [list(p.vertices) for p in malla.polygons], mat)
+
+
+def tubo(nombre, puntos, radio, mat, n=6):
+    """Cordón de sección redonda por puntos 3D; `radio` puede ser una función de 0 a 1."""
+    pts = [Vector(p) for p in puntos]
+    secciones = []
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        lado = Vector((0, 0, 1)).cross(d).normalized()
+        arriba = d.cross(lado)
+        r = radio(i / (len(pts) - 1)) if callable(radio) else radio
+        secciones.append([p + lado * (r * math.cos(2 * math.pi * k / n)) + arriba * (r * math.sin(2 * math.pi * k / n))
+                          for k in range(n)])
+    c.loft(nombre, secciones, mat, 60)
+
+
+def suave(control, pasos=8):
+    """Catmull-Rom por los puntos de control."""
+    p = [control[0]] + control + [control[-1]]
+    fuera = []
+    for i in range(1, len(p) - 2):
+        a, b, d, e = (Vector(q) for q in p[i - 1:i + 3])
+        for k in range(pasos):
+            t = k / pasos
+            fuera.append(0.5 * ((2 * b) + (-a + d) * t + (2 * a - 5 * b + 4 * d - e) * t * t
+                                + (-a + 3 * b - 3 * d + e) * t ** 3))
+    return fuera + [Vector(control[-1])]
+
+
+def main():
+    ruta = c.salida()
+    c.limpiar()
+    acero = c.acero()
+    papel = c.material('papel', (0.80, 0.81, 0.80), 0.7, metal=0.0)
+    lamina = c.material('lamina', (0.55, 0.57, 0.60), 0.35, metal=0.6)
+    azul = c.material('azul', (0.02, 0.09, 0.42), 0.45, metal=0.0)
+    tinta = c.material('tinta', (0.02, 0.02, 0.025), 0.7, metal=0.0)
+    hilo = c.material('hilo', (0.01, 0.10, 0.60), 0.3, metal=0.0)
+    redondo = [(-W / 2, -H / 2 + 2), (-W / 2 + 2, -H / 2), (W / 2 - 2, -H / 2), (W / 2, -H / 2 + 2),
+               (W / 2, H / 2 - 2), (W / 2 - 2, H / 2), (-W / 2 + 2, H / 2), (-W / 2, H / 2 - 2)]
+    c.prisma('sobre', redondo, 0.0, 0.9, lamina, bisel=0.25, segmentos=1)
+    plano('frente', -W / 2 + 5, W / 2 - 9, -H / 2 + 4, H / 2 - 4, 1.0, papel)
+    # Sellado estriado de los bordes y la pestaña para abrir.
+    for i in range(30):
+        y = -H / 2 + 2 + i * (H - 4) / 29
+        for x in (-W / 2 + 2.4, W / 2 - 4.4):
+            plano('sellado', x - 1.6, x + 1.6, y - 0.35, y + 0.35, 0.96, papel)
+    c.poliedro('muesca', [(W / 2 - 3, H / 2 - 9, 1.02), (W / 2, H / 2 - 12, 1.02), (W / 2, H / 2 - 6, 1.02)],
+               [(0, 1, 2)], tinta)
+    plano('banda', -W / 2 + 5, W / 2 - 9, H / 2 - 17, H / 2 - 4, 1.05, azul)
+    rotulo('3-0', W / 2 - 27, H / 2 - 10.5, 1.12, 8.0, papel)
+    rotulo('NYLON', -W / 2 + 8, H / 2 - 10.5, 1.12, 8.0, papel)
+    x = -W / 2 + 8
+    rotulo('MONOFILAMENTO', x, 8.0, 1.08, 5.6, tinta)
+    rotulo('NO ABSORBIBLE  ·  AZUL  ·  75 cm', x, 1.5, 1.08, 3.5, tinta)
+    rotulo('AGUJA 3/8  ·  19 mm  ·  CORTANTE', x, -4.0, 1.08, 3.5, tinta)
+    rotulo('ESTÉRIL · ÓXIDO DE ETILENO', 2.0, -H / 2 + 7, 1.08, 2.6, tinta)
+    rotulo('LOTE A0000   CAD 2030-01', 2.0, -H / 2 + 10.6, 1.08, 2.6, tinta)
+    # Solapa de apertura en el extremo, con su pliegue.
+    plano('solapa', -W / 2 - 4.5, -W / 2 + 0.2, -11.0, 11.0, 0.5, papel)
+    plano('pliegue', -W / 2 - 0.3, -W / 2 + 0.3, -H / 2 + 2, H / 2 - 2, 1.04, lamina)
+    # La aguja: tres octavos de círculo, de punta afilada, con el hilo embutido en la cola.
+    cx, cy, r, z = 27.0, -22.0, 15.0, 2.3
+    arco = [(cx + r * math.cos(math.radians(g)), cy + r * math.sin(math.radians(g)), z)
+            for g in [25 + 135 * i / 24 for i in range(25)]]
+    tubo('aguja', arco, lambda u: 0.75 * min(1.0, 0.08 + u * 3.5) if u < 0.5 else 0.75, acero, n=8)
+    cola = arco[-1]
+    camino = [cola, (cola[0] - 4, cola[1] - 1.5, 1.9), (2, -22, 1.6), (-12, -14, 1.6), (-28, -16, 1.6),
+              (-32, -25, 1.6), (-18, -28, 1.9), (-2, -20, 2.2), (-16, -11, 1.9), (-36, -12, 1.6), (-44, -20, 1.4)]
+    tubo('hilo', suave(camino), 0.45, hilo, n=5)
+    c.exportar('sutura-monofilamento', ruta)
+
+
+main()

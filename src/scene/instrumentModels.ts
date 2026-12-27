@@ -49,7 +49,8 @@ function matte(hex: string, rough = 0.85): THREE.MeshStandardMaterial {
 type Archetype =
   | 'scalpel' | 'blade' | 'scissors' | 'ringForceps' | 'tweezers'
   | 'suturePack' | 'retractor' | 'gauze' | 'suction' | 'towelClamp'
-  | 'cauteryPen' | 'saw' | 'generic';
+  | 'cauteryPen' | 'saw' | 'generic' | 'syringe' | 'gauzeXray' | 'gauzePlain'
+  | 'needleCounter' | 'drape' | 'salineCup';
 
 const ARCHETYPE: Record<string, Archetype> = {
   'scalpel-3': 'scalpel',
@@ -70,6 +71,15 @@ const ARCHETYPE: Record<string, Archetype> = {
   'towel-clamp': 'towelClamp',
   electrocautery: 'cauteryPen',
   'bone-saw': 'saw',
+  'adson-plain': 'tweezers',
+  'suture-monofilament': 'suturePack',
+  'syringe-labeled': 'syringe',
+  'syringe-unlabeled': 'syringe',
+  'gauze-xray': 'gauzeXray',
+  'gauze-plain': 'gauzePlain',
+  'needle-counter': 'needleCounter',
+  'drape-fenestrated': 'drape',
+  'saline-cup': 'salineCup',
 };
 
 function fallbackArchetype(category: string): Archetype {
@@ -98,6 +108,12 @@ const BUILDERS: Record<Archetype, (c: THREE.Color) => THREE.Group> = {
   cauteryPen: buildCauteryPen,
   saw: buildSaw,
   generic: (c) => buildRinged(c, { jaw: 'straight', ratchet: false }),
+  syringe: buildSyringe,
+  gauzeXray: () => buildFoldedGauze(true),
+  gauzePlain: () => buildFoldedGauze(false),
+  needleCounter: buildNeedleCounter,
+  drape: buildDrape,
+  salineCup: buildSalineCup,
 };
 
 // --- Constructores concretos ----------------------------------------------
@@ -245,6 +261,201 @@ function buildGauze(color: THREE.Color): THREE.Group {
   b.rotation.y = 0.2;
   g.add(a, b);
   void color;
+  return g;
+}
+
+// --- Consumibles de la sutura (medidas en metros reales) -------------------
+
+/** Trama de tela: cuadrícula de hilos claros y huecos más oscuros. Sin canvas, para que valga en Node. */
+function weave(threads: number): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  const step = size / threads;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tx = x % step < step * 0.6;
+      const ty = y % step < step * 0.6;
+      const v = tx && ty ? 255 : tx || ty ? 214 : 120; // huecos bien oscuros: es tela abierta
+      data.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Lámina de tela cuadrada algo arrugada, a la altura `y`. */
+function clothSheet(side: number, y: number, mat: THREE.Material, phase: number): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(side, side, 14, 14);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position!;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) / side;
+    const z = pos.getZ(i) / side;
+    const edge = Math.max(Math.abs(x), Math.abs(z)) * 2;
+    pos.setY(i, y + (Math.sin(x * 19 + phase) * Math.sin(z * 15 - phase)) * 0.0007 - edge ** 6 * 0.0008);
+  }
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
+}
+
+/** Gasa de 7,5 × 7,5 cm doblada en capas; la radiopaca lleva el hilo azul que se ve en la radiografía. */
+function buildFoldedGauze(xray: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const side = 0.075;
+  const cloth = matte('#f4f3ea', 0.95);
+  cloth.map = weave(21);
+  cloth.side = THREE.DoubleSide;
+  // Capas algo descuadradas, para que en los bordes se cuenten una a una.
+  for (let i = 0; i < 6; i++) {
+    const sheet = clothSheet(side - 0.0006 * i, 0.0023 * i, cloth, i * 1.7);
+    sheet.rotation.y = (i % 2 ? 1 : -1) * 0.016 * i;
+    sheet.position.set(0.0004 * i, 0, i % 2 ? 0.0008 : -0.0008);
+    g.add(sheet);
+  }
+  // El doblez: un canto redondeado; los otros tres lados quedan abiertos.
+  const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, side * 0.98, 12, 1, true), cloth);
+  fold.rotation.x = Math.PI / 2;
+  fold.position.set(-side / 2, 0.0058, 0);
+  g.add(fold);
+  if (xray) {
+    // Cinta radiopaca tejida en la capa de arriba: recta, ancha y azul, con su asa fuera.
+    const blue = matte('#1d4fb8', 0.6);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(side * 0.96, 0.0012, 0.0045), blue);
+    strip.position.set(0.002, 0.013, 0.008);
+    strip.rotation.y = 0.08;
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0014, 6, 20), blue);
+    loop.rotation.x = Math.PI / 2;
+    loop.position.set(side / 2 + 0.008, 0.012, 0.0045);
+    g.add(strip, loop);
+  }
+  return g;
+}
+
+/** Jeringa de 5 ml, solo por si no carga el GLB. */
+function buildSyringe(): THREE.Group {
+  const g = new THREE.Group();
+  const clear = matte('#dbe7ee', 0.2);
+  clear.transparent = true;
+  clear.opacity = 0.55;
+  const white = matte('#eef0f2', 0.5);
+  const tube = (r: number, len: number, x: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 16), mat);
+    m.rotation.z = Math.PI / 2;
+    m.position.x = x;
+    g.add(m);
+  };
+  tube(0.0072, 0.06, 0, clear);
+  tube(0.003, 0.03, -0.043, white);
+  tube(0.009, 0.003, -0.059, white);
+  tube(0.011, 0.0025, -0.03, white);
+  tube(0.0035, 0.01, 0.035, matte('#5fb98a', 0.5));
+  tube(0.0005, 0.03, 0.055, steel(new THREE.Color('#dfe4e8'), 0.2));
+  return g;
+}
+
+/** Contador de agujas abierto: caja amarilla, almohadilla oscura con agujas clavadas y tapa abatida. */
+function buildNeedleCounter(): THREE.Group {
+  const g = new THREE.Group();
+  const shell = matte('#e7b913', 0.45);
+  const foam = matte('#22262b', 0.95);
+  const lidMat = matte('#f2d35a', 0.25);
+  lidMat.transparent = true;
+  lidMat.opacity = 0.6;
+  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  box(0.1, 0.008, 0.044, shell, 0, 0.004, 0);
+  for (const z of [-0.021, 0.021]) box(0.1, 0.006, 0.002, shell, 0, 0.011, z);
+  for (const x of [-0.049, 0.049]) box(0.002, 0.006, 0.044, shell, x, 0.011, 0);
+  box(0.092, 0.004, 0.038, foam, 0, 0.01, 0);
+  // Casillas en dos filas de cinco.
+  const slot = matte('#e9ecef', 0.8);
+  for (let i = 0; i < 10; i++) {
+    const x = -0.036 + (i % 5) * 0.018;
+    const z = i < 5 ? -0.009 : 0.009;
+    box(0.014, 0.0006, 0.015, matte('#3b4149', 0.9), x, 0.0122, z);
+    box(0.003, 0.0004, 0.003, slot, x, 0.0126, z + 0.005);
+  }
+  const needle = new THREE.TorusGeometry(0.006, 0.0005, 6, 16, Math.PI * 0.75);
+  const needleMat = steel(new THREE.Color('#e6eaee'), 0.2);
+  for (const [x, z] of [[-0.036, -0.008], [-0.018, -0.008], [0, -0.008]] as const) {
+    const n = new THREE.Mesh(needle, needleMat);
+    n.rotation.x = -Math.PI / 2;
+    n.position.set(x, 0.0132, z);
+    g.add(n);
+  }
+  // Tapa abierta, apoyada sobre la mesa por detrás de la bisagra.
+  box(0.1, 0.002, 0.034, lidMat, 0, 0.0145, -0.04).rotation.x = -0.18;
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.09, 8), shell);
+  hinge.rotation.z = Math.PI / 2;
+  hinge.position.set(0, 0.012, -0.0225);
+  g.add(hinge);
+  return g;
+}
+
+/** Paño fenestrado doblado: abertura redondeada con reborde adhesivo y las marcas de los pliegues. */
+function buildDrape(): THREE.Group {
+  const g = new THREE.Group();
+  const rounded = <T extends THREE.Path>(path: T, w: number, h: number, r: number): T => {
+    path.moveTo(-w / 2 + r, -h / 2);
+    path.lineTo(w / 2 - r, -h / 2);
+    path.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    path.lineTo(w / 2, h / 2 - r);
+    path.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    path.lineTo(-w / 2 + r, h / 2);
+    path.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+    path.lineTo(-w / 2, -h / 2 + r);
+    path.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    return path;
+  };
+  const ring = (w: number, h: number, r: number, hole: [number, number], depth: number, y: number, mat: THREE.Material) => {
+    const shape = rounded(new THREE.Shape(), w, h, r);
+    shape.holes.push(rounded(new THREE.Path(), hole[0], hole[1], 0.022));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    g.add(m);
+  };
+  const cloth = matte('#2f7f86', 0.9);
+  ring(0.27, 0.21, 0.008, [0.09, 0.065], 0.004, 0, cloth);
+  ring(0.258, 0.198, 0.008, [0.09, 0.065], 0.003, 0.004, matte('#35898f', 0.9));
+  ring(0.108, 0.083, 0.03, [0.09, 0.065], 0.0012, 0.007, matte('#dfe9e6', 0.6));
+  const crease = matte('#25666c', 0.9);
+  for (const x of [-0.084, 0.084]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0006, 0.194), crease);
+    m.position.set(x, 0.0072, 0);
+    g.add(m);
+  }
+  return g;
+}
+
+/** Cápsula de acero de unos 6,5 cm de boca, con suero hasta dos tercios. */
+function buildSalineCup(): THREE.Group {
+  const g = new THREE.Group();
+  const profile = [
+    [0, 0], [0.022, 0], [0.027, 0.003], [0.031, 0.016], [0.0325, 0.036], [0.0345, 0.038], [0.033, 0.0395],
+    [0.0308, 0.037], [0.029, 0.017], [0.025, 0.006], [0.02, 0.0035], [0, 0.0035],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const metal = steel(new THREE.Color('#8e979f'), 0.2);
+  metal.side = THREE.DoubleSide;
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 40), metal));
+  const water = matte('#a9d8ee', 0.05);
+  water.transparent = true;
+  water.opacity = 0.45;
+  water.depthWrite = false;
+  const surface = new THREE.Mesh(new THREE.CircleGeometry(0.0302, 40), water);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = 0.027;
+  g.add(surface);
   return g;
 }
 

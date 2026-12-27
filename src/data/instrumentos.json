@@ -1,15 +1,15 @@
 {
   "formato": 1,
   "instrumentos": [
-    { "id": "suture-monofilament", "name": "Sutura monofilamento no absorbible", "category": "sutura", "description": "Hilo con aguja para cerrar la piel." },
-    { "id": "syringe-labeled", "name": "Jeringa con anestésico local, etiquetada", "category": "consumible", "description": "Con aguja y etiqueta «Anestésico local»." },
-    { "id": "syringe-unlabeled", "name": "Jeringa sin etiqueta", "category": "consumible", "description": "No se sabe qué contiene." },
+    { "id": "suture-monofilament", "name": "Sutura monofilamento no absorbible", "category": "sutura", "description": "Hilo con aguja para cerrar la piel.", "glb": "assets/instruments/propios/sutura-monofilamento.glb", "glbLength": 0.1045 },
+    { "id": "syringe-labeled", "name": "Jeringa con anestésico local, etiquetada", "category": "consumible", "description": "Con aguja y etiqueta «Anestésico local».", "glb": "assets/instruments/propios/jeringa-etiquetada.glb", "glbLength": 0.127 },
+    { "id": "syringe-unlabeled", "name": "Jeringa sin etiqueta", "category": "consumible", "description": "No se sabe qué contiene.", "glb": "assets/instruments/propios/jeringa-sin-etiqueta.glb", "glbLength": 0.127 },
     { "id": "gauze-xray", "name": "Gasa con marca radiopaca", "category": "consumible", "description": "Se ve en una radiografía y se cuenta." },
     { "id": "gauze-plain", "name": "Gasa sin marca radiopaca", "category": "consumible", "description": "Es para el apósito final." },
     { "id": "needle-counter", "name": "Contador de agujas", "category": "consumible", "description": "Caja donde se guardan las agujas usadas." },
     { "id": "drape-fenestrated", "name": "Paño con abertura", "category": "consumible", "description": "Cubre al paciente y deja ver la herida." },
     { "id": "saline-cup", "name": "Cápsula con suero", "category": "consumible", "description": "Recipiente con suero estéril." },
-    { "id": "adson-plain", "name": "Pinza de Adson sin dientes", "category": "pinza", "description": "Sujeta tejido sin dientes." }
+    { "id": "adson-plain", "name": "Pinza de Adson sin dientes", "category": "pinza", "description": "Sujeta tejido sin dientes.", "glb": "assets/instruments/propios/adson-sin-dientes.glb", "glbLength": 0.12 }
   ],
   "rasgos": {
     "needle-holder": { "anillas": true, "curva": false, "huella": [0.16, 0.06] },

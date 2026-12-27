@@ -13,6 +13,8 @@ import {
   encuadrar,
   reservasHud,
   separarRotulos,
+  guiaDeRotulo,
+  BAJO_ANCLA,
   HAND_LENGTH,
   PALMA_SOBRE_MANO,
   INTERACTION,
@@ -59,6 +61,8 @@ interface InstrumentSlot {
 
 const HOVER_COLOR = 0x1f8f88;
 const HELD_COLOR = 0xf4b942;
+/** Claros y bien distintos entre sí sobre el fondo oscuro de los rótulos. */
+const COLORES_GUIA = ['#4fd1c5', '#f6c453', '#f687b3', '#90cdf4', '#c6f68d', '#d6bcfa', '#ffffff'];
 
 /**
  * Gestiona la escena three.js: quirófano, mesa del instrumentista, lámpara,
@@ -93,6 +97,8 @@ export class SceneManager implements ISceneApi {
   private capaRotulos: HTMLElement | null = null;
   private rotulos = new Map<string, HTMLElement>();
   private firmaRotulos = '';
+  /** Líneas que unen cada rótulo apartado con su pieza. */
+  private guias: SVGSVGElement | null = null;
   private nombresVisibles = false;
   /** ¿Se juega con las manos? Cambia lo que la interfaz tapa. */
   private manos = false;
@@ -1272,6 +1278,7 @@ export class SceneManager implements ISceneApi {
 
   private borrarRotulos(): void {
     this.capaRotulos?.replaceChildren();
+    this.guias = null;
     this.rotulos.clear();
     this.firmaRotulos = '';
   }
@@ -1286,11 +1293,18 @@ export class SceneManager implements ISceneApi {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const v = new THREE.Vector3();
+    const enPantalla = (x: number, y: number, z: number): { x: number; y: number } => {
+      v.set(x, y, z).project(this.camera);
+      return { x: Math.round((v.x * 0.5 + 0.5) * w), y: Math.round((-v.y * 0.5 + 0.5) * h) };
+    };
     const piezas = [...this.slots].map(([id, slot]) => {
-      v.copy(slot.group.position).project(this.camera);
-      return { id, x: Math.round((v.x * 0.5 + 0.5) * w), y: Math.round((-v.y * 0.5 + 0.5) * h) };
+      const { x, y, z } = slot.group.position;
+      // Los dos extremos de la pieza tumbada, para saber cuánta pantalla ocupa.
+      const ax = Math.cos(slot.baseRotationY) * slot.halfLength;
+      const az = -Math.sin(slot.baseRotationY) * slot.halfLength;
+      return { id, ...enPantalla(x, y, z), a: enPantalla(x - ax, y, z - az), b: enPantalla(x + ax, y, z + az) };
     });
-    const firma = `${w}x${h}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.x},${p.y}`).join(';')}`;
+    const firma = `${w}x${h}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join(';')}`;
     if (firma === this.firmaRotulos) return;
     this.firmaRotulos = firma;
 
@@ -1309,15 +1323,53 @@ export class SceneManager implements ISceneApi {
         this.rotulos.set(p.id, nodo);
       }
       nodo.classList.toggle('senalado', p.id === this.hoveredId);
-      return { x: p.x, y: p.y + 4, w: nodo.offsetWidth, h: nodo.offsetHeight };
+      return { x: p.x, y: p.y + BAJO_ANCLA, w: nodo.offsetWidth, h: nodo.offsetHeight };
     });
     const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
     const m = reservasHud(w, h, this.manos, panelAbajo);
-    const sitios = separarRotulos(cajas, { minX: 4, maxX: w - m.der, minZ: m.arriba, maxZ: h - 4 });
+    // Cada pieza, troceada a lo largo en cajitas que ningún rótulo puede tapar.
+    const TROZOS = 6;
+    const obstaculos = piezas.flatMap((p) =>
+      Array.from({ length: TROZOS }, (_, i) => {
+        const t = (i + 0.5) / TROZOS;
+        return {
+          x: p.a.x + (p.b.x - p.a.x) * t,
+          y: p.a.y + (p.b.y - p.a.y) * t - 5,
+          w: Math.abs(p.b.x - p.a.x) / TROZOS,
+          h: 10,
+        };
+      }),
+    );
+    const sitios = separarRotulos(
+      cajas,
+      // Los rótulos pueden subir hasta rozar la barra: la fila del fondo no tiene otro sitio.
+      { minX: 4, maxX: w - m.der, minZ: m.arriba - 6, maxZ: h - 4 },
+      obstaculos,
+    );
+
+    if (!this.guias) {
+      this.guias = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      this.guias.setAttribute('class', 'rotulo-guias');
+      this.capaRotulos.prepend(this.guias);
+    }
+    let lineas = '';
     piezas.forEach((p, i) => {
       const nodo = this.rotulos.get(p.id)!;
-      nodo.style.transform = `translate(${Math.round(sitios[i].x - cajas[i].w / 2)}px, ${Math.round(sitios[i].y)}px)`;
+      const izq = Math.round(sitios[i].x - cajas[i].w / 2);
+      const top = Math.round(sitios[i].y);
+      nodo.style.transform = `translate(${izq}px, ${top}px)`;
+      // Un color por pareja rótulo-guía: donde dos líneas pasan juntas, se sigue cuál es cuál.
+      const color = COLORES_GUIA[i % COLORES_GUIA.length];
+      nodo.style.borderColor = p.id === this.hoveredId ? '' : color;
+      // Pegado a su pieza, la línea no hace falta.
+      const [desde] = guiaDeRotulo({ ...cajas[i], ...sitios[i] }, p);
+      if (Math.hypot(desde.x - p.x, desde.y - p.y) > 7) {
+        lineas +=
+          `<line x1="${desde.x}" y1="${desde.y}" x2="${p.x}" y2="${p.y}" stroke="${color}"/>` +
+          `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}"/>`;
+      }
     });
+    this.guias.innerHTML = lineas;
   }
 
   /**

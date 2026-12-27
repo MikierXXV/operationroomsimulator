@@ -315,6 +315,17 @@ describe('layout · las piezas crecen al encajar en la ventana', () => {
     expect(encuadrar(375, 667, reservasHud(375, 667, false, true)).recortado).toBe(true);
   });
 
+  it('aparta un rótulo de la pieza que taparía', () => {
+    const pieza = { x: 100, y: 100, w: 60, h: 10 };
+    const [s] = separarRotulos(
+      [{ x: 100, y: 100, w: 80, h: 16 }],
+      { minX: 0, maxX: 400, minZ: 50, maxZ: 300 },
+      [pieza],
+    );
+    const tapa = Math.abs(s.x - pieza.x) < 70 && s.y < pieza.y + pieza.h && pieza.y < s.y + 16;
+    expect(tapa).toBe(false);
+  });
+
   it('separa rótulos que piden el mismo sitio sin sacarlos del hueco', () => {
     const rotulo = { x: 100, y: 100, w: 80, h: 30 };
     const limite = { minX: 0, maxX: 400, minZ: 50, maxZ: 300 };

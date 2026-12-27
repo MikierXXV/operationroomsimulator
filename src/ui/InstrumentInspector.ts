@@ -339,7 +339,9 @@ export class InstrumentInspector {
       box.getCenter(center);
       // Recentra restando el centro (en espacio del pivot, aprox).
       const maxDim = Math.max(size.x, size.y, size.z) || 0.2;
-      this.camera.position.z = (maxDim * 2.2 + 0.05) / this.zoom;
+      // En un lienzo apaisado (móvil tumbado) sobra ancho: la cámara se acerca en esa proporción.
+      const apaisado = Math.max(1, this.camera.aspect / 1.3);
+      this.camera.position.z = (maxDim * 2.2 + 0.05) / apaisado / this.zoom;
       this.camera.lookAt(center);
     }
 

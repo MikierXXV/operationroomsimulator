@@ -403,17 +403,19 @@ export function contentBounds(): Rect {
  * en pantalla obliga a abrir el campo de visión sin motivo. Aquí van las extensiones REALES: las
  * esquinas de cada zona y la huella de cada instrumento del pool.
  */
-export function framingPoints(): { x: number; z: number }[] {
+export function framingPoints(): { x: number; z: number; y?: number }[] {
   const half = 0.12;
-  const puntos: { x: number; z: number }[] = [];
+  const puntos: { x: number; z: number; y?: number }[] = [];
 
   for (const zona of ['tray'] as BinZone[]) {
     const r = zoneRect(zona);
+    // A la altura del borde, que es lo que más sobresale en pantalla: medido en la mesa, se salía.
+    const y = zoneRimTopY(zona);
     puntos.push(
-      { x: r.minX, z: r.minZ },
-      { x: r.maxX, z: r.minZ },
-      { x: r.minX, z: r.maxZ },
-      { x: r.maxX, z: r.maxZ },
+      { x: r.minX, z: r.minZ, y },
+      { x: r.maxX, z: r.minZ, y },
+      { x: r.minX, z: r.maxZ, y },
+      { x: r.maxX, z: r.maxZ, y },
     );
   }
   for (const c of poolLayout(POOL.maxCols * POOL.maxRows)) {
@@ -446,10 +448,11 @@ export function reservasHud(w: number, h: number, manos: boolean, panelAbajo: bo
   const bajo = h <= ALTO_BAJO_PX;
   const panel = bajo ? Math.min(240, 0.27 * w) + 8 : Math.min(320, 0.3 * w) + 20;
   return {
-    izq: 8,
-    der: panelAbajo ? 8 : panel + 8,
+    izq: Math.max(12, Math.round(0.018 * w)),
+    // En pantalla baja cada píxel cuenta, y la rejilla ya trae su propio margen por la derecha.
+    der: panelAbajo ? 8 : panel + (bajo ? 0 : 8),
     arriba: bajo ? 56 : manos ? 68 : 56,
-    abajo: manos ? (bajo ? 52 : 62) : 8,
+    abajo: manos ? (bajo ? 56 : 62) : 8,
   };
 }
 
@@ -482,7 +485,7 @@ export function encuadrar(w: number, h: number, m: Margenes): Encuadre {
   let minY = Infinity;
   let maxY = -Infinity;
   for (const p of framingPoints()) {
-    const v = [p.x - cx, SURFACE_Y - cy, p.z - cz];
+    const v = [p.x - cx, (p.y ?? SURFACE_Y) - cy, p.z - cz];
     const d = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
     if (d <= 0.01) continue;
     const x = (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / d;
@@ -516,36 +519,124 @@ export interface Rotulo {
   h: number;
 }
 
+/** Cuánto hay entre el ancla de una pieza y lo que pide su rótulo (`y` = ancla + esto). */
+export const BAJO_ANCLA = 4;
+
+interface Punto {
+  x: number;
+  y: number;
+}
+type Segmento = [Punto, Punto];
+
+/** Del punto de la caja más próximo al ancla, hasta el ancla: es la línea guía que se dibuja. */
+export function guiaDeRotulo(caja: Rotulo, ancla: Punto): [Punto, Punto] {
+  return [
+    {
+      x: Math.max(caja.x - caja.w / 2, Math.min(caja.x + caja.w / 2, ancla.x)),
+      y: Math.max(caja.y, Math.min(caja.y + caja.h, ancla.y)),
+    },
+    ancla,
+  ];
+}
+
+const distancia = ([a, b]: Segmento): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+function distanciaASegmento(p: Punto, [a, b]: Segmento): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
+function seCruzan([a, b]: Segmento, [c, d]: Segmento): boolean {
+  const lado = (p: Punto, q: Punto, r: Punto): number => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return lado(a, b, c) * lado(a, b, d) < 0 && lado(c, d, a) * lado(c, d, b) < 0;
+}
+
+function atraviesa(s: Segmento, c: Rotulo): boolean {
+  const x0 = c.x - c.w / 2;
+  const x1 = c.x + c.w / 2;
+  const y0 = c.y;
+  const y1 = c.y + c.h;
+  const dentro = (p: Punto): boolean => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
+  const e = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+  return dentro(s[0]) || dentro(s[1]) || e.some((p, i) => seCruzan(s, [p, e[(i + 1) % 4]]));
+}
+
 /**
- * Recoloca rótulos para que no se pisen: cada uno se queda en el sitio libre más próximo al que
- * pedía, probando primero en vertical y luego a los lados.
+ * Coloca los rótulos sin que se pisen entre sí ni tapen las piezas (`obstaculos`, mismo formato) y,
+ * sobre todo, sin que haya duda de a qué pieza señala cada uno: se prefiere justo encima o debajo de
+ * la suya y se castiga quedar más cerca de otra o cruzar guías. El ancla de cada pieza es
+ * (`x`, `y - BAJO_ANCLA`).
  */
-export function separarRotulos(rotulos: Rotulo[], limite: Rect): { x: number; y: number }[] {
-  const puestos: Rotulo[] = [];
-  const salida = rotulos.map((r) => ({ x: r.x, y: r.y }));
-  const orden = rotulos.map((_, i) => i).sort((a, b) => rotulos[a].y - rotulos[b].y || rotulos[a].x - rotulos[b].x);
-  for (const i of orden) {
+export function separarRotulos(rotulos: Rotulo[], limite: Rect, obstaculos: Rotulo[] = []): Punto[] {
+  const anclas = rotulos.map((r) => ({ x: r.x, y: r.y - BAJO_ANCLA }));
+  const puestos: (Rotulo | null)[] = rotulos.map(() => null);
+  const guias: (Segmento | null)[] = rotulos.map(() => null);
+
+  const castigos = rotulos.map(() => 0);
+
+  const colocar = (i: number): void => {
+    puestos[i] = null;
+    guias[i] = null;
     const r = rotulos[i];
+    const encima = r.y - 2 * BAJO_ANCLA - r.h;
     let mejor: Rotulo | null = null;
     let coste = Infinity;
-    for (let dy = -10; dy <= 10; dy++) {
-      for (let dx = -4; dx <= 4; dx++) {
-        const x = Math.min(limite.maxX - r.w / 2, Math.max(limite.minX + r.w / 2, r.x + (dx * r.w) / 4));
-        const y = Math.min(limite.maxZ - r.h, Math.max(limite.minZ, r.y + (dy * r.h) / 2));
-        const c = Math.hypot(x - r.x, (y - r.y) * 1.5);
+    for (let dy = -16; dy <= 16; dy++) {
+      for (let dx = -16; dx <= 16; dx++) {
+        const x = Math.min(limite.maxX - r.w / 2, Math.max(limite.minX + r.w / 2, r.x + (dx * r.w) / 8));
+        const y = Math.min(limite.maxZ - r.h, Math.max(limite.minZ, r.y + (dy * r.h) / 3));
+        const lado = (x - r.x) * 1.5;
+        let c = Math.min(Math.hypot(lado, y - r.y), Math.hypot(lado, y - encima));
         if (c >= coste) continue;
-        const pisa = puestos.some(
-          (p) => Math.abs(p.x - x) < (p.w + r.w) / 2 + 2 && y < p.y + p.h + 1 && p.y < y + r.h + 1,
-        );
-        if (!pisa) {
-          mejor = { x, y, w: r.w, h: r.h };
+        const caja = { x, y, w: r.w, h: r.h };
+        const pisa = (p: Rotulo | null): boolean =>
+          p !== null && Math.abs(p.x - x) < (p.w + r.w) / 2 + 2 && y < p.y + p.h + 1 && p.y < y + r.h + 1;
+        if (puestos.some(pisa) || obstaculos.some(pisa)) continue;
+        const guia = guiaDeRotulo(caja, anclas[i]);
+        const propia = distancia(guia);
+        for (let j = 0; j < rotulos.length && c < coste; j++) {
+          if (j === i) continue;
+          if (distancia(guiaDeRotulo(caja, anclas[j])) < propia + 4) c += 30;
+          const otra = guias[j];
+          // Una guía que roza otra pieza se lee como si fuera la suya, o se funde con la de ella.
+          if (propia > 7 && distanciaASegmento(anclas[j], guia) < 9) c += 150;
+          if (otra && seCruzan(guia, otra)) c += 200;
+          if (otra && atraviesa(otra, caja)) c += 200;
+          if (puestos[j] && atraviesa(guia, puestos[j]!)) c += 200;
+        }
+        if (c < coste) {
+          mejor = caja;
           coste = c;
         }
       }
     }
-    const fin = mejor ?? r;
-    puestos.push(fin);
-    salida[i] = { x: fin.x, y: fin.y };
+    puestos[i] = mejor ?? r;
+    guias[i] = guiaDeRotulo(puestos[i]!, anclas[i]);
+    castigos[i] = mejor ? coste : 1000;
+  };
+
+  // El reparto es voraz y depende de por dónde se empiece: se prueban varios órdenes y gana el más
+  // limpio. En cada uno, las pasadas siguientes recolocan sabiendo ya dónde han quedado los demás.
+  const ordenes: ((a: Rotulo, b: Rotulo) => number)[] = [
+    (a, b) => a.y - b.y || a.x - b.x,
+    (a, b) => b.y - a.y || a.x - b.x,
+    (a, b) => a.x - b.x || a.y - b.y,
+    (a, b) => b.x - a.x || a.y - b.y,
+  ];
+  let salida: Punto[] = [];
+  let menor = Infinity;
+  for (const comparar of ordenes) {
+    puestos.fill(null);
+    guias.fill(null);
+    const orden = rotulos.map((_, i) => i).sort((a, b) => comparar(rotulos[a], rotulos[b]));
+    for (let vuelta = 0; vuelta < 4; vuelta++) for (const i of orden) colocar(i);
+    const total = castigos.reduce((suma, c) => suma + c, 0);
+    if (total < menor) {
+      menor = total;
+      salida = puestos.map((p) => ({ x: p!.x, y: p!.y }));
+    }
   }
   return salida;
 }

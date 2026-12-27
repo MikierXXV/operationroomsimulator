@@ -114,7 +114,9 @@ html, body {
      mide siempre contra el viewport GRANDE, así que con la barra visible el panel rebasaba la parte
      que de verdad se ve. `dvh` sigue al viewport real. */
   max-height: 82dvh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 16px;
@@ -133,12 +135,15 @@ html, body {
  * A cambio se pierde la pista de «aquí hay más abajo». Se asume porque el contenido cortado a media
  * fila ya lo insinúa, y porque en este HUD los paneles rara vez desbordan.
  */
-.hud-panel,
+.hud-cuerpo,
 .hud-modal {
   scrollbar-width: none;      /* Firefox */
   -ms-overflow-style: none;   /* Edge antiguo */
 }
-.hud-panel::-webkit-scrollbar,
+/* Lo que se desplaza. Los botones de acción quedan fuera, siempre a la vista. */
+.hud-cuerpo { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.hud-panel > .hud-actions { flex: none; margin-top: 10px; }
+.hud-cuerpo::-webkit-scrollbar,
 .hud-modal::-webkit-scrollbar { width: 0; height: 0; }
 /*
  * El menú de niveles va a la DERECHA, en el mismo sitio que el panel de juego.
@@ -319,22 +324,11 @@ html, body {
 .hud-credit-row a:hover { text-decoration: underline; }
 
 /* ---- «Hay más abajo» ----
-   El margen negativo compensa su propio alto: aparece y desaparece sin cambiar lo que se puede
-   desplazar. */
-.hud-panel.hay-mas::after {
-  content: '▼ Más abajo';
-  position: sticky;
-  bottom: -12px;
-  display: block;
-  height: 32px;
-  margin-top: -32px;
-  padding-top: 12px;
-  font-size: 12px;
-  text-align: center;
-  color: var(--accent);
-  background: linear-gradient(to bottom, transparent, rgb(12, 22, 28) 55%);
-  pointer-events: none;
-}
+   En su propia línea, bajo lo que se desplaza. Conserva el hueco al llegar al final para que nada
+   salte. */
+.hud-mas { display: none; flex: none; font-size: 12px; line-height: 16px; text-align: center; color: var(--accent); }
+.hud-panel.desborda .hud-mas { display: block; visibility: hidden; }
+.hud-panel.hay-mas .hud-mas { visibility: visible; }
 
 /* ---- Nombres de las piezas ---- */
 .rotulos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
@@ -352,6 +346,7 @@ html, body {
   line-height: 1.15;
   text-align: center;
 }
+.rotulo-guias { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 1.25; }
 .rotulo.senalado { border-color: var(--accent); background: rgb(6, 40, 40); z-index: 1; }
 .hud-nombres[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: #05201f; font-weight: 700; }
 
@@ -718,12 +713,22 @@ html, body {
     max-height: calc(100dvh - 64px);
     padding: 12px 10px;
   }
-  #hud.modo-manos .hud-panel { top: 56px; max-height: calc(100dvh - 56px - 84px - 20px); }
+  #hud.modo-manos .hud-panel { top: 56px; max-height: calc(100dvh - 56px - 72px - 16px); }
+  /* El menú no tiene mesa detrás que respetar: más ancho, para que los nombres quepan. */
+  .hud-panel.hud-menu { width: min(260px, 42vw); }
+  .hud-menu .hud-opcard-cab { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .hud-menu .hud-opcard, #hud.modo-manos .hud-opcard { padding: 10px; }
+  .hud-actions, .hud-panel > .hud-actions { gap: 6px; margin-top: 6px; }
+  #hud.modo-manos .hud-actions .hud-btn { min-height: 46px; font-size: 14px; padding: 6px 8px; }
+  /* Con los botones fijos queda poco alto: sin el resumen del caso, se ven la bandeja y el reloj. */
+  #hud.modo-manos .hud-prep h2 + .hud-dim { display: none; }
+  #hud.modo-manos .hud-prep .hud-sub { margin: 4px 0; }
   #webcam { width: 96px; }
   #webcam.active { right: 8px; }
   .hud-historial summary { min-height: 44px; display: flex; align-items: center; }
   .hud-status { display: none; }
-  .rotulo { max-width: 84px; padding: 0 3px; }
+  /* 96 px: «Pinza de campo (Backhaus)» cabe en dos líneas; en tres no le queda sitio arriba. */
+  .rotulo { max-width: 96px; padding: 0 3px; }
   .inspector-panel { padding: 8px 12px 10px; }
   .inspector-canvas { height: max(120px, calc(100dvh - 170px)); }
   .inspector-name { margin-top: 4px; font-size: 16px; }
@@ -734,7 +739,7 @@ html, body {
 
   /* La vista previa tapaba la bandeja: vive en la esquina inferior izquierda, justo sobre la zona
      donde se sueltan los instrumentos. Con poca altura se encoge y se pega al borde. */
-  #webcam { width: 96px; max-height: 84px; bottom: 8px; }
+  #webcam { width: 96px; max-height: 72px; bottom: 8px; }
 
   /* Los créditos se comen la esquina superior izquierda, que aquí es mesa jugable. */
   .hud-credits { display: none; }

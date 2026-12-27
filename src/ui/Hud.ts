@@ -155,7 +155,7 @@ export class Hud {
      * eso obliga a bajar 686 px otra vez solo para confirmar «He terminado». Se toma aquí, antes de
      * pisar `lastState`, porque hace falta la fase VIEJA para saber si la nueva es la misma pantalla.
      */
-    const panelPrevio = this.root.querySelector('.hud-panel');
+    const panelPrevio = this.root.querySelector('.hud-cuerpo');
     const guardado: DesplazamientoGuardado | null = panelPrevio
       ? { fase: this.lastState?.phase ?? 'menu', scrollTop: panelPrevio.scrollTop }
       : null;
@@ -180,14 +180,15 @@ export class Hud {
     if (this.credited.length || this.sceneCredit) this.root.appendChild(this.credits());
 
     // Y se devuelve al sitio, ya con el panel nuevo medido. Ver `hudScroll.ts`.
-    const panelNuevo = this.root.querySelector<HTMLElement>('.hud-panel');
-    if (panelNuevo) {
-      panelNuevo.scrollTop = desplazamientoARestaurar(
+    const cuerpo = this.root.querySelector<HTMLElement>('.hud-cuerpo');
+    if (cuerpo) {
+      // El aviso reserva su hueco antes de medir: así restaurar el desplazamiento no baila.
+      avisarSiHayMas(cuerpo);
+      cuerpo.scrollTop = desplazamientoARestaurar(
         guardado,
         state?.phase ?? 'menu',
-        panelNuevo.scrollHeight - panelNuevo.clientHeight,
+        cuerpo.scrollHeight - cuerpo.clientHeight,
       );
-      avisarSiHayMas(panelNuevo);
     }
   }
 
@@ -211,7 +212,7 @@ export class Hud {
     } else if (fase === 'result') {
       texto = '🤏 Pellizca una opción para elegirla';
     } else if (fase === 'preparing') {
-      texto = '🤏 Pellizca «He terminado» dos veces para acabar · ✌ Dos dedos para desplazar la lista';
+      texto = '🤏 «He terminado»: pellizca dos veces · ✌ Desplaza';
     } else {
       texto = '🤏 Pellizca un nivel · ✌ Dos dedos para desplazar · ✋ Abre y cierra la mano para el historial';
     }
@@ -344,7 +345,7 @@ export class Hud {
     });
     panel.appendChild(list);
     void state;
-    return panel;
+    return enCuerpo(panel);
   }
 
   /**
@@ -445,6 +446,9 @@ export class Hud {
       () => this.cb.onSelectOperation(''),
     );
     actions.append(validate, back);
+
+    // Las dos acciones van fuera de la parte que se desplaza: tienen que poder pulsarse siempre.
+    enCuerpo(panel);
     panel.appendChild(actions);
 
     return panel;
@@ -556,17 +560,37 @@ function formatTime(ms: number): string {
 }
 
 /**
+ * Mete lo que el panel lleva hasta ahora en una zona desplazable, con el aviso «Más abajo» DEBAJO y
+ * no encima: superpuesto tapaba la última línea y los botones.
+ */
+function enCuerpo(panel: HTMLElement): HTMLElement {
+  const cuerpo = el('div', 'hud-cuerpo');
+  cuerpo.append(...panel.childNodes);
+  panel.append(cuerpo, el('div', 'hud-mas', '▼ Más abajo'));
+  return panel;
+}
+
+/**
  * Marca el panel mientras quede contenido por debajo, para que se note que se puede bajar: la barra
  * de desplazamiento está oculta a propósito.
  */
-function avisarSiHayMas(panel: HTMLElement): void {
+function avisarSiHayMas(cuerpo: HTMLElement): void {
+  const panel = cuerpo.parentElement!;
   const marcar = (): void => {
-    panel.classList.toggle('hay-mas', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 4);
+    // Primero sin hueco para el aviso, para saber si de verdad no cabe todo.
+    panel.classList.remove('desborda');
+    const desborda = cuerpo.scrollHeight - cuerpo.clientHeight > 4;
+    panel.classList.toggle('desborda', desborda);
+    panel.classList.toggle('hay-mas', desborda && cuerpo.scrollHeight - cuerpo.clientHeight - cuerpo.scrollTop > 4);
   };
-  panel.addEventListener('scroll', marcar, { passive: true });
+  cuerpo.addEventListener(
+    'scroll',
+    () => panel.classList.toggle('hay-mas', cuerpo.scrollHeight - cuerpo.clientHeight - cuerpo.scrollTop > 4),
+    { passive: true },
+  );
   // Desplegar un historial o girar el móvil cambia lo que cabe sin que nadie haga scroll.
-  panel.addEventListener('toggle', marcar, true);
-  window.addEventListener('resize', () => panel.isConnected && marcar(), { passive: true });
+  cuerpo.addEventListener('toggle', marcar, true);
+  window.addEventListener('resize', () => cuerpo.isConnected && marcar(), { passive: true });
   marcar();
 }
 

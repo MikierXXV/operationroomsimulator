@@ -63,24 +63,24 @@ python -I scripts/blender/medir.py public/assets/instruments/propios/*.glb
 
 Convenio (en `scripts/blender/comun.py`): metros a tamaño real, Y arriba, tumbado, puntas hacia +X y
 anillas hacia −X, las curvas hacia +Z, origen en el centro, una pieza por GLB. Límites: 8.000
-triángulos y 200 KB por pieza; el conjunto de la sutura, por debajo de 1,2 MB (hoy 0,93).
+triángulos y 200 KB por pieza; el conjunto de la sutura, por debajo de 1,2 MB (hoy 0,92).
 
 | Fichero | Instrumento | Script y variante | Triángulos | KB |
 |---|---|---|---|---|
-| `portaagujas.glb` | Mayo-Hegar 16 cm con insertos de carburo (anillas doradas) | `portaagujas` | 4.504 | 102 |
-| `adson-con-dientes.glb` | Adson con dientes 1×2, 12 cm | `adson` | 4.942 | 107 |
+| `portaagujas.glb` | Mayo-Hegar 16 cm con insertos de carburo (anillas doradas) | `portaagujas` | 5.454 | 121 |
+| `adson-con-dientes.glb` | Adson con dientes 1×2, 12 cm | `adson` | 4.934 | 107 |
 | `adson-sin-dientes.glb` | Adson sin dientes, 12 cm | `adson` `sin-dientes` | 4.846 | 110 |
-| `mosquito-curvo.glb` | Halsted-Mosquito curva, 12,5 cm | `hemostaticas` `mosquito` | 4.528 | 105 |
-| `kelly-curva.glb` | Kelly curva, 14 cm | `hemostaticas` `kelly` | 4.336 | 95 |
-| `tijera-mayo-recta.glb` | Tijera de Mayo recta, 17 cm | `tijeras` `mayo` | 3.876 | 77 |
-| `tijera-metzenbaum.glb` | Tijera de Metzenbaum curva, 18 cm | `tijeras` `metzenbaum` | 3.876 | 77 |
+| `mosquito-curvo.glb` | Halsted-Mosquito curva, 12,5 cm | `hemostaticas` `mosquito` | 5.506 | 125 |
+| `kelly-curva.glb` | Kelly curva, 14 cm | `hemostaticas` `kelly` | 5.390 | 118 |
+| `tijera-mayo-recta.glb` | Tijera de Mayo recta, 17 cm | `tijeras` `mayo` | 3.116 | 64 |
+| `tijera-metzenbaum.glb` | Tijera de Metzenbaum curva, 18 cm | `tijeras` `metzenbaum` | 3.080 | 62 |
 | `separador-farabeuf.glb` | Separador de Farabeuf, 15 cm (una pieza del par) | `farabeuf` | 848 | 13 |
 | `jeringa-etiquetada.glb` | Jeringa de 5 ml con aguja, «Anestésico local» | `jeringa` | 2.572 | 74 |
 | `jeringa-sin-etiqueta.glb` | La misma, sin etiqueta | `jeringa` `sin-etiqueta` | 2.300 | 65 |
-| `sutura-monofilamento.glb` | Sobre de nylon 3-0 con aguja 3/8 | `sutura` | 2.867 | 82 |
+| `sutura-monofilamento.glb` | Sobre de nylon 3-0 con aguja 3/8 | `sutura` | 2.959 | 85 |
 
 Gasas (con y sin marca radiopaca), contador de agujas, paño fenestrado y cápsula de suero van en
-código, en `src/scene/instrumentModels.ts`. Los GLB de antes se conservan.
+código, en `src/scene/consumiblesSutura.ts`. Los GLB de antes se conservan.
 
 ### Receta
 
@@ -93,10 +93,12 @@ Piezas comunes: `comun.py` (mallas, materiales, textura de cepillado, exportaci�
   oscuros son materiales aparte.
 - **Biseles.** Caras planas con chaflán corto y modificador de normales ponderadas al exportar: la
   cara queda plana y el brillo se dobla solo en el canto.
-- **Articulación de caja.** Bloque de costados casi rectos y testas a escuadra, ranura lateral oscura,
-  remache enrasado y dos juntas en diagonal por donde cruza la rama macho.
-- **Cremallera.** Dos lengüetas solapadas con dientes de sierra y un surco oscuro al pie de cada uno.
-  La de abajo asoma más, para que se lea en planta.
+- **Articulación de caja.** Pieza en huso con testas achaflanadas, ranura oscura sobre el lado macho,
+  transiciones forjadas en el hembra y remache avellanado. La rama macho es más fina (`REBAJE`).
+- **Cremallera.** Dos lengüetas con rampas complementarias, dientes en un material mate oscuro y un
+  surco al pie de los de abajo.
+- **Tijeras.** Cada rama es un solo sólido continuo (cuello y hoja), con hoja de lomo abombado, bisel
+  y canto brillante.
 - **Anillas.** Tubo sobre elipse de 32 × 25 mm exteriores, con arranque que engorda hacia el vástago.
 - **Cuantización.** `cuantizar.mjs` deja posiciones en 16 bits y normales en 8 (−30 % de peso).
 
@@ -141,8 +143,8 @@ estas piezas (anchos, gruesos, anillas, dientes) es **E**, estimado a ojo.
 
 | Pieza | Medidas (mm) | Origen |
 |---|---|---|
-| Mosquito curva | largo 125; boca fina estriada en toda su longitud | T / E |
-| Kelly curva | largo 140; más gruesa, estriada solo en la mitad distal | T / E |
+| Mosquito curva | largo 125, punta 1,1, presa 20 estriada entera | P, [FST 13009-12](https://www.finescience.com/en-US/halsted-mosquito-hemostats/13009-12); lo demás E |
+| Kelly curva | largo 140, presa 22 estriada solo en la mitad distal. La punta mide 1,9 (la ficha dice 1,5) | P, [FST 13019-14](https://www.finescience.com/en-US/kelly-hemostats/13019-14); lo demás E |
 | Mayo recta | largo 170; hoja de 3 de grueso, abierta 3° por rama | T / E |
 | Metzenbaum curva | largo 180; hoja fina y corta, vástagos largos | T / E |
 | Farabeuf | largo 150; palas de 10,5 y 16 de ancho, 21 y 34 de fondo | T / E |

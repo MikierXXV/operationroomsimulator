@@ -29,8 +29,12 @@ PERFIL_VASTAGO = [(0.0, 0.69), (0.08, 0.645), (0.23, 0.555), (0.49, 0.41), (0.76
                   (1.0, 0.12)]
 
 
-def vastago(lado, mat, mat_anilla, x_atras, x_caja, ay, grosor=1.0, hasta_mat_anilla=None, z=0.0, paso=True):
-    """Del cuello de la anilla hasta dentro de la articulación."""
+def vastago(lado, mat, mat_anilla, x_atras, x_caja, ay, grosor=1.0, hasta_mat_anilla=None, z=0.0, paso=True,
+            grueso_caja=None):
+    """Del cuello de la anilla hasta dentro de la articulación.
+
+    Con `grueso_caja`, el vástago llega a la caja con ese grueso (a ras la hembra, rebajado el macho).
+    """
     largo = x_caja + 3 - x_atras
 
     def y(x):
@@ -40,6 +44,8 @@ def vastago(lado, mat, mat_anilla, x_atras, x_caja, ay, grosor=1.0, hasta_mat_an
         u = (x - x_atras) / largo
         w = c.interpolar([(0, 3.6), (0.23, 3.4), (0.76, 4.3), (1, 4.8)], u)
         t = c.interpolar([(0, 3.4), (0.76, 3.4), (1, 3.9)], u)
+        if grueso_caja is not None:
+            t = c.interpolar([(0, 3.4 * grosor), (0.6, 3.4 * grosor), (0.92, grueso_caja)], u) / grosor
         return (x, y(x), z, w * grosor, t * grosor)
 
     c.barrido('cuello', [(x_atras + d, y(x_atras + d), z, w * grosor, 4.0 * grosor)
@@ -54,80 +60,100 @@ def vastago(lado, mat, mat_anilla, x_atras, x_caja, ay, grosor=1.0, hasta_mat_an
         c.barrido('vastago', [punto(hasta_mat_anilla)] + [punto(x) for x in xs if x > hasta_mat_anilla], mat, n=10)
 
 
-def cremallera(lado, mat, x, ay, dientes=3):
-    """Una lengüeta dentada por rama. Van desplazadas a lo largo y a distinta altura.
+def cremallera(lado, mat, x, ay, dientes=4):
+    """Una lengüeta por rama, con dientes finos en rampa en la cara que mira a la otra.
 
-    La de abajo (lado -1) lleva dientes también más allá de la punta de la de arriba, para que la
-    cremallera se lea mirando desde encima.
+    Los de una son el complemento de los de la otra (engranados). La de abajo (lado -1) asoma más allá
+    de la de arriba, y la de arriba va algo corrida en X, para que los dientes se vean.
     """
-    x = x + lado * 0.9
-    z = lado * 1.15
-    y0, medio = lado * ay * 0.7, lado * ay * 0.4
-    fin = lado * -3.0
-    c.barrido('lengueta', [(x - lado, y0, z * 0.3, 7.0, 2.4), (x, medio, z, 4.6 if lado < 0 else 3.6, 1.5),
-                           (x, lado * 2.0, z, 4.6 if lado < 0 else 3.4, 1.4),
-                           (x, fin, z, 4.4 if lado < 0 else 3.2, 1.4)], mat, n=10, exponente=5)
-    cara = z - lado * 0.6
-    paso = 1.7
-    centros = [-1.9 + paso * i for i in range(dientes)] if lado > 0 else \
-        [-1.1 + paso * i for i in range(-2, dientes)]
-    semi = 2.5 if lado < 0 else 1.7
-    valle = c.material('valle', (0.05, 0.04, 0.03), 0.6) if 'valle' not in bpy.data.materials else \
-        bpy.data.materials['valle']
-    for centro in centros:
-        # Diente de sierra: una cara casi a plomo y la otra tendida, así encajan en un solo sentido.
-        perfil = [(centro - 0.85, cara), (centro + 0.85, cara), (centro - lado * 0.7, cara - lado * 1.35)]
-        v = [(x + d, y, h) for d in (-semi, semi) for y, h in perfil]
-        c.poliedro('diente', v, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], mat)
-        y = centro + lado * 0.85
-        h = cara - lado * 0.06
-        c.poliedro('surco', [(x - semi, y - 0.16, h), (x + semi, y - 0.16, h), (x + semi, y + 0.16, h),
-                             (x - semi, y + 0.16, h)], [(0, 1, 2, 3)], valle)
+    xc = x + (0.8 if lado > 0 else -0.8)
+    paso, alto, holgura = 1.15, 0.9, 0.16
+    raiz, dorso = lado * 0.45, lado * 1.6   # la placa va de la raíz de los dientes al dorso
+    semi = 2.0
+    fin = -2.3 if lado > 0 else 3.45
+    c.barrido('lengueta', [(xc, lado * ay * 0.7, raiz * 0.3, 6.4, 2.6), (xc, lado * ay * 0.45, (raiz + dorso) / 2, 4.0, 1.15),
+                           (xc, fin, (raiz + dorso) / 2, 4.0, 1.15)], mat, n=12, exponente=7)
+    valle = bpy.data.materials.get('valle') or c.material('valle', (0.04, 0.035, 0.03), 0.65)
+    # La rejilla es la misma en las dos: abajo sube en rampa y arriba baja justo lo que le falta.
+    celdas = range(-dientes, 3) if lado < 0 else range(-2, dientes)
+    for i in celdas:
+        a, b = paso * i, paso * (i + 1)
+        if lado < 0:
+            perfil = [(a, raiz), (b, raiz), (b, raiz + alto)]
+        else:
+            perfil = [(a, raiz), (b, raiz), (a, raiz - alto + holgura)]
+        v = [(xc + d, y, h) for d in (-semi, semi) for y, h in perfil]
+        # Algo más mates que la pieza: pulidos, la rampa reflejaba la lámpara y salía un taco blanco.
+        mate = bpy.data.materials.get('dientes') or c.material('dientes', (0.11, 0.11, 0.12), 0.5)
+        c.poliedro('diente', v, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], mate)
+        # Sombra al pie de cada rampa de abajo, para que los dientes se cuenten desde arriba.
+        if lado < 0:
+            y1 = a + paso * 0.42
+            z0, z1 = raiz + 0.03, raiz + alto * 0.42 + 0.03
+            c.poliedro('surco', [(xc - semi, a, z0), (xc + semi, a, z0), (xc + semi, y1, z1), (xc - semi, y1, z1)],
+                       [(0, 1, 2, 3)], valle)
 
 
-def caja(acero, sombra, x0, x1, eje, ancho, grueso):
-    """Articulación de caja: dos tapas de la rama hembra y, entre ellas, la ranura por donde pasa la otra.
+REBAJE = 1.5   # lo que la rama macho es más fina que la hembra al entrar en la caja
 
-    La ranura se ve de canto (línea oscura rehundida) y en los dos extremos, donde sale la macho.
+
+def caja(acero, sombra, x0, x1, eje, ancho_atras, ancho_delante, grueso):
+    """Articulación de caja: la rama hembra se ensancha y la macho pasa por una ranura dentro de ella.
+
+    La hembra llega a ras (mismo grueso que la caja) por +Y detrás y por -Y delante. La macho es REBAJE
+    más fina y se mete bajo el labio de las testas: por -Y detrás y por +Y delante.
     """
-    largo = x1 - x0
-    # (x, ancho, grueso): bloque de costados casi rectos y testas cortadas a escuadra, como fresado.
-    perfil = [(x0 - 0.7, ancho * 0.76, grueso * 0.84), (x0, ancho * 0.87, grueso * 0.99),
-              (x0 + largo * 0.3, ancho * 0.97, grueso), (eje, ancho, grueso), (x1 - largo * 0.25, ancho * 0.95, grueso),
-              (x1, ancho * 0.85, grueso * 0.97), (x1 + 0.6, ancho * 0.72, grueso * 0.82)]
-    # Media sección (y, z) por un costado, en fracciones: cara plana, bisel, labio, ranura y labio.
-    media = [(0.0, 1.0), (0.45, 1.0), (0.70, 0.99), (0.82, 0.93), (0.98, 0.62), (1.0, 0.36), (0.80, 0.26),
-             (0.80, -0.26), (1.0, -0.36), (0.98, -0.62), (0.82, -0.93), (0.70, -0.99), (0.45, -1.0), (0.0, -1.0)]
-    anillo = media + [(-y, z) for y, z in reversed(media[1:-1])]
-    secciones = [[Vector((x, y * w / 2, z * t / 2)) for y, z in anillo] for x, w, t in perfil]
-    c.loft('caja', secciones, acero, 42)
+    medio = max(ancho_atras, ancho_delante) * 1.04
+    # Huso: entra con el ancho de las dos ramas juntas y engorda suave hasta el remache.
+    perfil = [(x0, ancho_atras * 0.88), (x0 + 2.2, ancho_atras * 0.99), (x0 + (eje - x0) * 0.6, ancho_atras * 1.04),
+              (eje, medio), (eje + (x1 - eje) * 0.45, (medio + ancho_delante) / 2), (x1 - 2.2, ancho_delante * 1.0),
+              (x1, ancho_delante * 0.9)]
+    # Testas a escuadra con un chaflán corto, como fresadas.
+    cortes = [(x0, perfil[0][1] - 0.5, grueso - 0.5), (x0 + 0.3, perfil[0][1], grueso)] + \
+             [(x, w, grueso) for x, w in perfil[1:-1]] + \
+             [(x1 - 0.3, perfil[-1][1], grueso), (x1, perfil[-1][1] - 0.5, grueso - 0.5)]
+    base = c._seccion(28, 6.0)
+    c.loft('caja', [[Vector((x, u * w / 2, v * t / 2)) for u, v in base] for x, w, t in cortes], acero, 42)
+    # La ranura: sombra bajo el labio, sobre la rama macho.
+    for x, lado, w in ((x0, -1, ancho_atras), (x1, 1, ancho_delante)):
+        dx = 0.08 * lado
+        ya, yb = lado * 0.15, lado * w * 0.47
+        for s in (1, -1):
+            za, zb = s * (grueso - REBAJE) / 2, s * (grueso / 2 - 0.25)
+            c.poliedro('ranura', [(x + dx, ya, za), (x + dx, yb, za), (x + dx, yb, zb), (x + dx, ya, zb)],
+                       [(0, 1, 2, 3)], sombra)
+    # La hembra no entra como un tubo: vástago y mandíbula se ensanchan forjados hasta la caja.
+    for x, lado, w in ((x0, 1, ancho_atras), (x1, -1, ancho_delante)):
+        c.barrido('transicion', [(x - lado * 7.0, lado * w * 0.27, 0.0, w * 0.34, grueso * 0.7),
+                                 (x - lado * 3.0, lado * w * 0.25, 0.0, w * 0.46, grueso * 0.9),
+                                 (x + lado * 1.0, lado * w * 0.2, 0.0, w * 0.6, grueso - 0.05)], acero, n=16,
+                  exponente=3.0)
+    remache(acero, sombra, eje, grueso / 2, ancho_atras * 0.2)
 
-    def lomo(x, y):
-        w = c.interpolar([(p[0], p[1]) for p in perfil], x) / 2
-        t = c.interpolar([(p[0], p[2]) for p in perfil], x) / 2
-        return t * c.interpolar([(0, 1.0), (0.7, 0.99), (0.82, 0.93), (0.98, 0.62)], abs(y) / w) + 0.03
 
-    # El fondo de la ranura, oscuro: por ahí se ve que una rama atraviesa a la otra.
+def remache(acero, sombra, x, z, radio):
+    """Remache enrasado por las dos caras: aro de avellanado oscuro y cabeza pulida apenas abombada."""
     for s in (1, -1):
-        pts = [(x, s * (w * 0.82 / 2 + 0.03), t / 2 * 0.25) for x, w, t in perfil[1:-1]]
-        for (xa, ya, za), (xb, yb, zb) in zip(pts, pts[1:]):
-            c.poliedro('ranura', [(xa, ya, -za), (xb, yb, -zb), (xb, yb, zb), (xa, ya, za)], [(0, 1, 2, 3)], sombra)
-    tornillo(acero, sombra, eje, grueso / 2, min(1.6, ancho * 0.18), ranurado=False)
-    # La rama macho atraviesa la caja en diagonal: sus dos cantos se ven como juntas que cruzan la tapa
-    # de una esquina a la contraria, interrumpidas por el remache.
-    for s in (1, -1):
-        for desfase in (ancho * 0.17, -ancho * 0.17):
-            for xa, xb in ((x0 + 0.1, eje - 2.2), (eje + 2.2, x1 - 0.1)):
-                v = []
-                for k in range(5):
-                    x = xa + (xb - xa) * k / 4
-                    y = desfase - ancho * 0.22 * (x - eje) / (largo / 2)
-                    v += [(x, y - 0.11, s * (lomo(x, y) + 0.02)), (x, y + 0.11, s * (lomo(x, y) + 0.02))]
-                c.poliedro('junta', v, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(4)], sombra)
-    # Holgura oscura en las testas, alrededor de lo que entra y sale.
-    for x, s in ((x0 - 0.72, -1), (x1 + 0.62, 1)):
-        w, t = ancho * (0.76 if s < 0 else 0.72) * 0.42, grueso * 0.3
-        c.poliedro('holgura', [(x, -w, -t), (x, w, -t), (x, w, t), (x, -w, t)], [(0, 1, 2, 3)], sombra)
+        for nombre, r, z0, z1, mat, bisel in (('avellanado', radio + 0.5, -0.1, 0.04, sombra, 0),
+                                              ('tornillo', radio, -0.1, 0.2, acero, 0.14),
+                                              ('tornillo', radio * 0.4, 0.1, 0.33, acero, 0.16)):
+            a, b = sorted((s * (z + z0), s * (z + z1)))
+            c.disco(nombre, x, 0, a, b, r, mat, n=20, bisel=bisel)
+
+
+def muescas(lado, mat, x0, x1, paso, hueco, fuera, alto, curva=lambda x: 0.0):
+    """El canto del estriado visto desde arriba: muescas cortas junto a la junta de las dos mandíbulas."""
+    x = x0 + (paso / 2 if lado < 0 else 0)
+    while x <= x1:
+        h = hueco(x)
+        largo = max(0.3, (fuera(x) - h) * 0.4)
+        for s in (1, -1):
+            z = s * (alto(x) / 2 + 0.03)
+            xb = x + paso * 0.3
+            c.poliedro('muesca', [(x, curva(x) + lado * h, z), (xb, curva(xb) + lado * h, z),
+                                  (xb, curva(xb) + lado * (h + largo), z), (x, curva(x) + lado * (h + largo), z)],
+                       [(0, 1, 2, 3)], mat)
+        x += paso
 
 
 def tornillo(acero, sombra, x, z, radio, ranurado=True):
@@ -181,22 +207,31 @@ def estrias(lado, mat, x0, x1, paso, hueco, alto, curva=lambda x: 0.0, fondo=0.3
         x += paso
 
 
-def hoja_tijera(lado, mat, filo, xs, lomo, alto, curva=lambda x: 0.0):
-    """Hoja de tijera de la rama `lado`: cruza al otro lado de Y y va apilada (lado +1 encima).
+def rama_tijera(lado, mat, filo, cuello, hoja, curva=lambda x: 0.0):
+    """Del final del vástago a la punta de la hoja, en una sola pieza (lado +1 encima).
 
-    `lomo` es la distancia del eje al lomo y `alto` el grueso de una hoja. `filo` es el material de la
-    banda afilada, algo más mate, para que las dos hojas se lean aunque estén cerradas.
+    `cuello` son secciones macizas antes del eje, (x, y del centro, ancho, z bajo, z alto); `hoja`,
+    las de la hoja, (x, y del filo, ancho hasta el lomo, grueso). La hoja cruza al otro lado de Y y
+    lleva un bisel ancho que muere en el filo.
     """
-    cuerpo, banda = [], []
-    for x in xs:
-        w, t, cy = lomo(x), alto(x), curva(x)
-        o = -lado
-        corte = o * -min(0.35, w * 0.12)   # el filo pasa un poco del eje
-        bisel = o * w * 0.34
-        pts = [(corte, 0.02), (bisel, t * 0.93), (o * w * 0.62, t), (o * w * 0.9, t * 0.86), (o * w, t * 0.45),
-               (o * w * 0.94, 0.02)]
-        cuerpo.append([Vector((x, cy + y, lado * z)) for y, z in pts])
-        banda.append([Vector((x, cy + y, lado * (z + 0.025))) for y, z in ((corte, 0.04), (bisel, t * 0.93))])
-    c.loft('hoja', cuerpo, mat)
-    for a, b in zip(banda, banda[1:]):
-        c.poliedro('filo', [a[0], b[0], b[1], a[1]], [(0, 1, 2, 3)], filo)
+    o = -lado
+    secciones, canto, faceta = [], [], []
+
+    def meter(x, y0, w, z0, z1, forma):
+        secciones.append([Vector((x, curva(x) + y0 + o * w * u, lado * (z0 + (z1 - z0) * v))) for u, v in forma])
+
+    for x, yc, w, z0, z1 in cuello:
+        meter(x, yc - o * w / 2, w, z0, z1, ((0, 0.45), (0.1, 0.88), (0.24, 1), (0.76, 1), (1, 0.7), (1, 0.22),
+                                             (0.88, 0)))
+    for x, ye, w, t in hoja:
+        # Bisel plano hasta media hoja y lomo abombado, que coge brillo a lo largo.
+        forma = ((0, 0.04), (0.44, 0.8), (0.62, 1), (0.8, 0.96), (0.93, 0.78), (1, 0.42), (0.92, 0))
+        meter(x, ye, w, 0.02, t, forma)
+        s = secciones[-1]
+        faceta.append((s[0] + Vector((0, 0, lado * 0.035)), s[1] + Vector((0, 0, lado * 0.035))))
+        canto.append((s[0] + Vector((0, 0, lado * 0.05)), s[0].lerp(s[1], 0.24) + Vector((0, 0, lado * 0.05))))
+    c.loft('hoja', secciones, mat)
+    brillo = bpy.data.materials.get('canto') or c.material('canto', (0.62, 0.64, 0.68), 0.16)
+    for tira, material in ((faceta, filo), (canto, brillo)):
+        for a, b in zip(tira, tira[1:]):
+            c.poliedro('filo', [a[0], b[0], b[1], a[1]], [(0, 1, 2, 3)], material)

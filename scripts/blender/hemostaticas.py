@@ -13,12 +13,14 @@ sys.dont_write_bytecode = True
 import anillado as a
 import comun as c
 
-# largo, anillas (semiejes, separación), tubo, articulación (largo desde la punta, caja), boca.
+# Largo total y tramo de presa (20 y 22 mm) de catálogo: FST 13009-12 (Halsted-Mosquito curva) y
+# FST 13019-14 (Kelly curva). El resto (anchos, anillas, caja) es estimado.
+# caja = (largo, ancho atrás, ancho delante, grueso); presa = mm estriados desde la punta.
 MODELOS = {
-    'mosquito': dict(largo=125.0, semi=(12.0, 9.4), ay=13.5, tubo=(2.8, 3.8), grosor=0.8, punta_eje=34.0,
-                     caja=(14.0, 7.2, 4.2), boca=4.4, punta=1.3, alto=3.0, curva=10.0, estrias=1.0, paso=1.05),
-    'kelly': dict(largo=140.0, semi=(13.2, 10.2), ay=15.5, tubo=(3.2, 4.4), grosor=0.95, punta_eje=47.0,
-                  caja=(18.0, 9.2, 5.2), boca=6.4, punta=2.2, alto=4.0, curva=12.0, estrias=0.52, paso=1.45),
+    'mosquito': dict(largo=125.0, semi=(11.6, 9.0), ay=13.0, tubo=(2.6, 3.6), grosor=0.76, punta_eje=29.0,
+                     caja=(13.0, 6.8, 5.2, 3.8), boca=3.9, punta=1.1, alto=2.9, curva=7.5, presa=None, paso=1.15),
+    'kelly': dict(largo=140.0, semi=(13.4, 10.4), ay=16.0, tubo=(3.3, 4.6), grosor=1.0, punta_eje=51.0,
+                  caja=(17.0, 9.6, 7.8, 5.0), boca=6.6, punta=1.9, alto=4.2, curva=13.0, presa=22.0, paso=1.6),
 }
 
 
@@ -29,9 +31,10 @@ def main():
     c.limpiar()
     acero = c.acero()
     sombra = c.material('junta', (0.07, 0.07, 0.08), 0.55)
+    valle = c.material('estriado', (0.12, 0.12, 0.13), 0.45)   # el valle entre dientes, no una raya negra
     punta = m['largo'] / 2
     eje = punta - m['punta_eje']
-    lc, ancho_caja, grueso_caja = m['caja']
+    lc, ancho_atras, ancho_delante, grueso_caja = m['caja']
     x0, x1 = eje - lc * 0.52, eje + lc * 0.48
     ax = -punta + m['semi'][0] + 1.7
     atras = ax + m['semi'][0] - 0.4
@@ -47,13 +50,19 @@ def main():
     for lado in (1, -1):
         xs = [ini] + [ini + largo_boca * u for u in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.88)] + \
              [punta - 1.6, punta - 0.6, punta]
-        a.mandibula(lado, acero, xs, fuera, hueco, alto, curva)
-        a.estrias(lado, sombra, punta - (punta - x1) * m['estrias'], punta - 1.2, m['paso'], hueco,
-                  lambda x: alto(x) + 0.3, curva, fondo=0.4)
-        a.vastago(lado, acero, acero, atras, x0, m['ay'], grosor=m['grosor'])
+        # La mandíbula +Y y el vástago -Y son de la rama macho: entran más finos en la caja.
+        g = grueso_caja - (a.REBAJE if lado > 0 else 0.0)
+        alto_lado = lambda x, g=g: min(g, alto(x)) if x > x1 + 4 else \
+            c.interpolar([(x1 + 0.5, g), (x1 + 4, min(g, alto(x1 + 4)))], x)
+        a.mandibula(lado, acero, xs, fuera, hueco, alto_lado, curva)
+        desde = x1 + 1.2 if m['presa'] is None else punta - m['presa']
+        a.estrias(lado, valle, desde, punta - 1.4, m['paso'], hueco, lambda x: alto_lado(x) + 0.14, curva, fondo=0.4)
+        a.muescas(lado, valle, desde, punta - 1.8, m['paso'], hueco, fuera, alto_lado, curva)
+        a.vastago(lado, acero, acero, atras, x0, m['ay'], grosor=m['grosor'],
+                  grueso_caja=grueso_caja - (a.REBAJE if lado < 0 else 0.0))
         a.anilla(lado, acero, ax, m['ay'], *m['semi'], *m['tubo'])
         a.cremallera(lado, acero, atras + 6.0, m['ay'])
-    a.caja(acero, sombra, x0, x1, eje, ancho_caja, grueso_caja)
+    a.caja(acero, sombra, x0, x1, eje, ancho_atras, ancho_delante, grueso_caja)
     c.exportar('mosquito-curvo' if tipo == 'mosquito' else 'kelly-curva', ruta)
 
 

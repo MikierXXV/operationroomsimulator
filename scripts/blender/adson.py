@@ -42,9 +42,11 @@ def ancho_suave(s):
     return sum(c.interpolar(ANCHO, s + r * k / 3) for k in range(-3, 4)) / 7
 
 
-def rama(lado, acero):
+def rama(lado, acero, dentada):
     # Cerca de la punta la sección es casi ovalada; en el agarre, plana.
     pasos = sorted(set(PASOS + [14.5, 17, 18, 19.5, 20.8, 22, 23, 25, 27, 30, 119.3]))
+    if dentada:   # la punta no se acaba en la rama: la siguen los dientes
+        pasos = [1.4] + [s for s in pasos if s > 1.4]
     puntos = [(x_de(s), 0.0, z_centro(lado, s), ancho_suave(s), c.interpolar(GRUESO, s),
                c.interpolar([(0, 2.4), (14, 2.8), (26, 6.0)], s)) for s in reversed(pasos)]
     c.barrido('rama', puntos, acero, n=16, exponente=6)
@@ -80,19 +82,18 @@ def agarre(lado, acero):
 def dientes(acero):
     """Uno arriba y dos abajo; al cerrar, el de arriba entra entre los dos.
 
-    Colmillo corto y redondo, de base ancha y punta roma, curvado hacia atrás.
+    Son la propia punta que se dobla hacia dentro y se afila: nacen de la rama sin escalón. Abajo la
+    punta se abre en dos, y por esa horquilla se cuenta el 1x2 mirando desde encima.
     """
-    for lado, ys, ancho in ((1, [0.0], 1.0), (-1, [-0.62, 0.62], 0.78)):
-        cara = z_centro(lado, 1.0) - lado * c.interpolar(GRUESO, 1.0) / 2
+    for lado, ys, base, ancho in ((1, [0.0], 1.95, 0.8), (-1, [-0.66, 0.66], 0.72, 0.55)):
+        zc = z_centro(lado, 1.4)
+        grueso = c.interpolar(GRUESO, 1.4)
         for y in ys:
-            secciones = []
-            for u, grosor, atras in ((-0.15, 1.0, 0.0), (0.25, 0.8, 0.05), (0.62, 0.52, 0.3), (0.9, 0.3, 0.55),
-                                     (1.0, 0.12, 0.68)):
-                z = cara - lado * 1.85 * u
-                secciones.append([Vector((x_de(1.35) - atras + 0.8 * grosor * math.cos(a),
-                                          y + ancho / 2 * grosor * math.sin(a), z))
-                                  for a in [2 * math.pi * i / 10 for i in range(10)]])
-            c.loft('diente', secciones, acero, 60)
+            c.barrido('diente', [(x_de(2.1), y * 0.85, z_centro(lado, 2.1), base, grueso * 0.96),
+                                 (x_de(1.0), y, zc, base * 0.92, grueso * 0.9),
+                                 (x_de(0.3), y, zc - lado * 0.3, ancho, 0.8),
+                                 (x_de(0.0), y, zc - lado * 0.85, ancho * 0.62, 0.52),
+                                 (x_de(0.0), y, zc - lado * 1.4, ancho * 0.22, 0.16)], acero, n=10, exponente=3)
 
 
 def puntas_lisas(acero, sombra):
@@ -125,7 +126,7 @@ def main():
     acero = c.acero()
     sombra = c.material('soldadura', (0.09, 0.09, 0.1), 0.55)
     for lado in (1, -1):
-        rama(lado, acero)
+        rama(lado, acero, not lisa)
         agarre(lado, acero)
     if lisa:
         puntas_lisas(acero, sombra)

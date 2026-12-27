@@ -17,6 +17,7 @@ import comun as c
 PUNTA = 80.0
 CAJA = (39.0, 60.5)          # la articulación queda a 30 mm de la punta
 EJE = 50.0
+GRUESO = 5.0                 # de la caja; vástago y mandíbula de la rama hembra llegan a ras
 ANILLA_X, ANILLA_Y = -65.0, 18.0
 SEMI_X, SEMI_Y = 14.4, 10.8  # anilla exterior 32 x 25 mm, ovalada
 
@@ -28,7 +29,10 @@ def mandibula(lado, acero, sombra, carburo):
     # Mayo-Hegar: mandíbula más maciza que la de un Crile-Wood.
     fuera = lambda x: c.interpolar([(x0, 3.7), (64, 3.4), (68, 3.0), (74, 2.5), (78, 2.0), (79.3, 1.5),
                                     (PUNTA, 0.9)], x)
-    alto = lambda x: 5.0 * c.interpolar([(x0, 1.0), (70, 0.84), (76, 0.66), (79, 0.52), (PUNTA, 0.34)], x)
+    # La mandíbula +Y es de la rama macho: entra más fina en la caja que la hembra.
+    base = GRUESO - (a.REBAJE if lado > 0 else 0.0)
+    alto = lambda x: c.interpolar([(x0, base), (CAJA[1] + 0.5, base), (CAJA[1] + 4, min(base, 4.6)), (70, 4.2),
+                                   (76, 3.3), (79, 2.6), (PUNTA, 1.7)], x)
     a.mandibula(lado, acero, [x0, 62, 64, 66, 69, 72, 74.5, 77, 78.4, 79.3, PUNTA], fuera, hueco, alto)
     # El inserto de carburo: placa oscura que asoma por la junta, con su estriado cruzado.
     a.estrias(lado, carburo, PUNTA - 14.0, PUNTA - 1.0, 0.95, hueco, lambda x: alto(x) * 0.96, fondo=0.42)
@@ -59,16 +63,17 @@ def main():
     for lado in (1, -1):
         antes = set(bpy.context.scene.collection.objects)
         mandibula(lado, acero, sombra, carburo)
-        a.vastago(lado, acero, oro, -51.0, CAJA[0], ANILLA_Y, hasta_mat_anilla=-31.0)
+        a.vastago(lado, acero, oro, -51.0, CAJA[0], ANILLA_Y, hasta_mat_anilla=-31.0,
+                  grueso_caja=GRUESO - (a.REBAJE if lado < 0 else 0.0))
         a.anilla(lado, oro, ANILLA_X, ANILLA_Y, SEMI_X, SEMI_Y)
-        a.cremallera(lado, oro, -45.5, ANILLA_Y)
+        a.cremallera(lado, oro, -46.0, ANILLA_Y)
         # La mandíbula de este lado sale del anillo del mismo lado: al abrir, los dos se alejan.
         eje = Matrix.Translation((EJE * c.MM, 0, 0))
         for ob in set(bpy.context.scene.collection.objects) - antes:
             delante = ob.name.startswith(('mandibula', 'estria', 'inserto', 'junta'))
             angulo = lado * giro if delante else -lado * giro
             ob.data.transform(eje @ Matrix.Rotation(angulo, 4, 'Z') @ eje.inverted())
-    a.caja(acero, sombra, CAJA[0], CAJA[1], EJE, 9.0, 5.8)
+    a.caja(acero, sombra, CAJA[0], CAJA[1], EJE, 9.6, 7.8, GRUESO)
     c.exportar('portaagujas', ruta)
 
 

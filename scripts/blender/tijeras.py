@@ -2,8 +2,9 @@
 
 ... -- <salida.glb> mayo|metzenbaum
 
-Lo que las separa: la Mayo es robusta, de hojas largas y anchas; la Metzenbaum tiene vástagos largos y
-finos y hojas cortas, estrechas y curvas. La hoja de una rama va montada sobre la de la otra.
+Lo que las separa: la Mayo es robusta, de hojas largas, anchas y gruesas; la Metzenbaum tiene vástagos
+largos y finos y hojas cortas, estrechas y curvas. Cada rama es una pieza seguida, del vástago a la
+punta, y las dos se apoyan una en otra bajo el tornillo.
 """
 import math
 import os
@@ -17,13 +18,16 @@ from mathutils import Matrix
 import anillado as a
 import comun as c
 
+# `hoja`: ancho del filo al lomo según la fracción del eje a la punta. `alto`: grueso de una hoja.
 MODELOS = {
-    'mayo': dict(largo=170.0, semi=(14.6, 11.4), ay=19.0, tubo=(3.6, 5.0), grosor=1.1, punta_eje=64.0,
-                 lomo=[(0, 5.9), (0.2, 5.5), (0.6, 4.3), (0.9, 3.1), (0.97, 2.3), (1.0, 1.1)],
-                 hoja=3.0, curva=0.0, tornillo=3.0, abre=3.2),
-    'metzenbaum': dict(largo=180.0, semi=(13.4, 10.2), ay=17.0, tubo=(3.0, 4.2), grosor=0.82, punta_eje=47.0,
-                       lomo=[(0, 3.9), (0.25, 3.3), (0.65, 2.3), (0.9, 1.75), (0.97, 1.45), (1.0, 0.7)],
-                       hoja=2.1, curva=8.0, tornillo=2.1, abre=4.5),
+    'mayo': dict(largo=170.0, semi=(14.6, 11.4), ay=19.0, tubo=(3.6, 5.0), grosor=1.32, punta_eje=62.0,
+                 hoja=[(0.13, 8.2), (0.25, 7.6), (0.5, 6.4), (0.75, 5.4), (0.9, 4.6), (0.95, 4.2), (0.975, 3.7),
+                       (0.99, 3.0), (1.0, 1.7)],
+                 alto=3.2, eje_ancho=11.0, curva=0.0, tornillo=2.3, abre=1.3),
+    'metzenbaum': dict(largo=180.0, semi=(13.0, 10.0), ay=16.5, tubo=(2.8, 3.9), grosor=0.88, punta_eje=45.0,
+                       hoja=[(0.14, 4.4), (0.3, 3.7), (0.55, 3.0), (0.8, 2.5), (0.92, 2.3), (0.96, 2.1),
+                             (0.985, 1.7), (1.0, 1.0)],
+                       alto=2.2, eje_ancho=6.8, curva=8.5, tornillo=1.35, abre=1.6),
 }
 
 
@@ -33,41 +37,34 @@ def main():
     m = MODELOS[tipo]
     c.limpiar()
     acero = c.acero()
-    filo = c.metal('filo', (0.20, 0.21, 0.23), 0.35)
+    filo = c.metal('filo', (0.15, 0.16, 0.18), 0.25)   # el bisel esmerilado, más oscuro que la cara
     sombra = c.material('junta', (0.07, 0.07, 0.08), 0.55)
     punta = m['largo'] / 2
     eje = punta - m['punta_eje']
     ax = -punta + m['semi'][0] + 1.8
     atras = ax + m['semi'][0] - 0.4
-    w0 = m['lomo'][0][1]
-    u = lambda x: (x - eje) / (punta - eje)
-    lomo = lambda x: c.interpolar(m['lomo'], u(x))
-    alto = lambda x: m['hoja'] * c.interpolar([(0, 1.0), (0.5, 0.78), (1.0, 0.45)], u(x))
-    curva = lambda x: -m['curva'] * max(0.0, u(x)) ** 1.8
-    xs = [eje - 1.0] + [eje + (punta - eje) * k for k in
-                        (0.08, 0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.86, 0.92, 0.95, 0.97, 0.985, 0.995, 1.0)]
-    fin = eje - 7.0
+    largo = punta - eje
+    g, h, ancho_eje = m['grosor'], m['alto'], m['eje_ancho']
+    curva = lambda x: -m['curva'] * max(0.0, (x - eje) / largo) ** 1.8
+    fin = eje - 10.0
     for lado in (1, -1):
         antes = set(bpy.context.scene.collection.objects)
-        a.hoja_tijera(lado, acero, filo, xs, lomo, alto, curva)
-        a.vastago(lado, acero, acero, atras, fin, m['ay'], grosor=m['grosor'], paso=False)
-        # El hombro: cruza el eje hacia el otro lado y se aplana para montarse sobre la otra rama.
-        y = lado * m['ay'] * 0.13
-        z = lado * m['hoja'] * 0.52
-        t = m['hoja'] * 0.98
-        c.barrido('hombro', [(fin, y * 1.5, z * 0.3, 4.6 * m['grosor'], 3.7 * m['grosor']),
-                             (eje - 4.5, y * 0.6, z, w0 * 1.25, t), (eje, 0.0, z, w0 * 1.62, t),
-                             (eje + 3.5, -lado * w0 * 0.42, z, w0 * 0.95, t * 0.9)], acero, n=14, exponente=4)
+        cuello = [(fin - 2.5, lado * m['ay'] * 0.175, 4.6 * g, -1.8 * g, 1.8 * g),
+                  (fin + 1.0, lado * m['ay'] * 0.135, 5.3 * g, -2.05 * g, 2.05 * g),
+                  (eje - 6.0, lado * m['ay'] * 0.1, ancho_eje * 0.62, -0.5, h),
+                  (eje - 2.5, 0.0, ancho_eje * 0.88, 0.02, h * 1.04),
+                  (eje + 1.5, -lado * ancho_eje * 0.1, ancho_eje, 0.02, h * 1.04)]
+        hoja = [(eje + largo * u, lado * min(0.4, w * 0.1), w, h * c.interpolar([(0, 1.0), (0.5, 0.85), (1, 0.45)], u))
+                for u, w in m['hoja']]
+        a.rama_tijera(lado, acero, filo, cuello, hoja, curva)
+        a.vastago(lado, acero, acero, atras, fin - 2.0, m['ay'], grosor=g, paso=False)
         a.anilla(lado, acero, ax, m['ay'], *m['semi'], *m['tubo'])
-        # El ensanche redondo de la articulación, una capa por rama.
-        za, zb = sorted((lado * 0.02, lado * m['hoja'] * 1.04))
-        c.disco('articulacion', eje, 0, za, zb, w0 * 0.86, acero, n=20, bisel=0.4)
         # Cada rama entera gira sobre el eje: las puntas se separan y las anillas también.
         pivote = Matrix.Translation((eje * c.MM, 0, 0))
         giro = pivote @ Matrix.Rotation(-lado * math.radians(m['abre']), 4, 'Z') @ pivote.inverted()
         for ob in set(bpy.context.scene.collection.objects) - antes:
             ob.data.transform(giro)
-    a.tornillo(acero, sombra, eje, m['hoja'] * 1.04, m['tornillo'])
+    a.tornillo(acero, sombra, eje, h * 1.04, m['tornillo'])
     c.exportar('tijera-mayo-recta' if tipo == 'mayo' else 'tijera-metzenbaum', ruta)
 
 

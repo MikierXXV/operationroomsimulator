@@ -68,6 +68,7 @@ def main():
     lamina = c.material('lamina', (0.55, 0.57, 0.60), 0.35, metal=0.6)
     azul = c.material('azul', (0.02, 0.09, 0.42), 0.45, metal=0.0)
     tinta = c.material('tinta', (0.02, 0.02, 0.025), 0.7, metal=0.0)
+    carton = c.material('carton', (0.62, 0.55, 0.40), 0.85, metal=0.0)
     hilo = c.material('hilo', (0.01, 0.10, 0.60), 0.3, metal=0.0)
     redondo = [(-W / 2, -H / 2 + 2), (-W / 2 + 2, -H / 2), (W / 2 - 2, -H / 2), (W / 2, -H / 2 + 2),
                (W / 2, H / 2 - 2), (W / 2 - 2, H / 2), (-W / 2 + 2, H / 2), (-W / 2, H / 2 - 2)]
@@ -80,26 +81,32 @@ def main():
             plano('sellado', x - 1.6, x + 1.6, y - 0.35, y + 0.35, 0.96, papel)
     c.poliedro('muesca', [(W / 2 - 3, H / 2 - 9, 1.02), (W / 2, H / 2 - 12, 1.02), (W / 2, H / 2 - 6, 1.02)],
                [(0, 1, 2)], tinta)
-    plano('banda', -W / 2 + 5, W / 2 - 9, H / 2 - 17, H / 2 - 4, 1.05, azul)
-    rotulo('3-0', W / 2 - 27, H / 2 - 10.5, 1.12, 8.0, papel)
-    rotulo('NYLON', -W / 2 + 8, H / 2 - 10.5, 1.12, 8.0, papel)
+    plano('banda', -W / 2 + 5, W / 2 - 9, H / 2 - 19, H / 2 - 4, 1.05, azul)
+    rotulo('3-0', W / 2 - 30, H / 2 - 11.5, 1.12, 11.0, papel)
+    rotulo('NYLON', -W / 2 + 8, H / 2 - 11.5, 1.12, 11.0, papel)
     x = -W / 2 + 8
-    rotulo('MONOFILAMENTO', x, 8.0, 1.08, 5.6, tinta)
-    rotulo('NO ABSORBIBLE  ·  AZUL  ·  75 cm', x, 1.5, 1.08, 3.5, tinta)
-    rotulo('AGUJA 3/8  ·  19 mm  ·  CORTANTE', x, -4.0, 1.08, 3.5, tinta)
-    rotulo('ESTÉRIL · ÓXIDO DE ETILENO', 2.0, -H / 2 + 7, 1.08, 2.6, tinta)
-    rotulo('LOTE A0000   CAD 2030-01', 2.0, -H / 2 + 10.6, 1.08, 2.6, tinta)
+    # Pocas líneas y grandes: es lo que se llega a leer en la mesa.
+    rotulo('MONOFILAMENTO', x, 7.0, 1.08, 6.8, tinta)
+    rotulo('NO ABSORBIBLE · AZUL · 75 cm', x, 0.2, 1.08, 4.2, tinta)
+    rotulo('AGUJA 3/8 · 19 mm · CORTANTE', x, -5.4, 1.08, 4.2, tinta)
+    rotulo('ESTÉRIL · ÓXIDO DE ETILENO', x, -21.0, 1.08, 2.8, tinta)
+    rotulo('LOTE A0000', x, -24.6, 1.08, 2.8, tinta)
+    rotulo('CAD 2030-01', x, -27.6, 1.08, 2.8, tinta)
+    # El cartón portasuturas: recoge el hilo y sujeta la aguja, y sobre él se ve el acero.
+    c.prisma('cartera', [(5.0, -27.0), (37.0, -27.0), (39.0, -25.0), (39.0, -10.0), (37.0, -8.0),
+                         (5.0, -8.0), (3.0, -10.0), (3.0, -25.0)], 1.0, 0.7, carton, bisel=0.2, segmentos=1)
     # Solapa de apertura en el extremo, con su pliegue.
     plano('solapa', -W / 2 - 4.5, -W / 2 + 0.2, -11.0, 11.0, 0.5, papel)
     plano('pliegue', -W / 2 - 0.3, -W / 2 + 0.3, -H / 2 + 2, H / 2 - 2, 1.04, lamina)
     # La aguja: tres octavos de círculo, de punta afilada, con el hilo embutido en la cola.
-    cx, cy, r, z = 27.0, -22.0, 15.0, 2.3
+    cx, cy, r, z = 22.0, -30.0, 16.0, 2.9
     arco = [(cx + r * math.cos(math.radians(g)), cy + r * math.sin(math.radians(g)), z)
             for g in [25 + 135 * i / 24 for i in range(25)]]
-    tubo('aguja', arco, lambda u: 0.75 * min(1.0, 0.08 + u * 3.5) if u < 0.5 else 0.75, acero, n=8)
+    tubo('aguja', arco, lambda u: 0.95 * min(1.0, 0.08 + u * 3.5) if u < 0.5 else 0.95, acero, n=8)
     cola = arco[-1]
-    camino = [cola, (cola[0] - 4, cola[1] - 1.5, 1.9), (2, -22, 1.6), (-12, -14, 1.6), (-28, -16, 1.6),
-              (-32, -25, 1.6), (-18, -28, 1.9), (-2, -20, 2.2), (-16, -11, 1.9), (-36, -12, 1.6), (-44, -20, 1.4)]
+    # El hilo se enrolla dentro del cartón, sin pisar ningún rótulo.
+    camino = [cola, (cola[0] - 1.5, cola[1] - 2.5, 2.4), (9, -24, 2.0), (20, -25.5, 1.9), (32, -24, 1.9),
+              (36, -18, 1.9), (31, -12, 1.9), (18, -10.5, 2.0), (9, -12, 2.0), (6.5, -18, 2.0), (11, -23, 2.1)]
     tubo('hilo', suave(camino), 0.45, hilo, n=5)
     c.exportar('sutura-monofilamento', ruta)
 

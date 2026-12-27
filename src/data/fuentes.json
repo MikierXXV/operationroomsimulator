@@ -1,0 +1,17 @@
+{
+  "formato": 1,
+  "fuentes": [
+    { "id": "F1", "titulo": "AST, Establishing the Sterile Field (rev. 2019)", "url": "https://www.ast.org/uploadedFiles/Main_Site/Content/About_Us/Guidelines%20Establishing%20the%20Sterile%20Field.pdf", "sostiene": "Auxiliar por secciones; gasas y cortantes en esquinas; líquidos al borde; rodillo; curvas; primer diente; jeringa y bisturí en la Mayo; etiquetar jeringas" },
+    { "id": "F2", "titulo": "JOMI 564, Eastwick College (2026)", "url": "https://jomi.com/article/564/setup-for-an-open-cholecystectomy-eastwick-college-ramsey-nj/transcript", "sostiene": "Demostración para otra cirugía: contar antes de montar la Mayo, etiquetar, Mayo recta para el hilo" },
+    { "id": "F3", "titulo": "PUCE, Ecuador, trabajo de titulación (2026)", "url": "https://repositorio.puce.edu.ec/bitstreams/12a697e8-d9be-4e35-af66-1b58bbc09c2a/download", "sostiene": "Zonas de la Mayo y su orden; rodillo; Mayo después de la otra mesa. Es un trabajo de estudiante, no una norma" },
+    { "id": "F4", "titulo": "IFPN 1002, Surgical Count", "url": "https://www.ifpn.world/application/files/5616/4120/4528/1002_Surgical_Count_.pdf", "sostiene": "Dos personas, orden, múltiplos de 5, contador, paquetes erróneos" },
+    { "id": "F5", "titulo": "Children's Health Ireland, recuento (2020)", "url": "https://childrenshealthireland.ie/documents/1122/Theatre-SOP-Swab-Sharps-Instruments-Count-Dec-2020.pdf", "sostiene": "Procedimiento de hospital que cita a EORNA (2015): paquetes de 10, interrupciones, gasa blanca al final" },
+    { "id": "F6", "titulo": "Manual MSD, sutura simple", "url": "https://www.msdmanuals.com/professional/injuries-poisoning/how-to-care-for-wounds-and-lacerations/how-to-repair-a-laceration-with-simple-interrupted-sutures", "sostiene": "Material y para qué sirve cada pieza" },
+    { "id": "F7", "titulo": "ACP, taller de sutura (2025)", "url": "https://annualmeeting.acponline.org/sites/default/files/documents/educational-program/handouts2025/2025_handout_suturing.pdf", "sostiene": "Lista de material, con suero y recipiente estéril" },
+    { "id": "F8", "titulo": "USP, Instrumental cirúrgico (2011)", "url": "https://revistas.usp.br/rmrp/article/download/47319/51055/57095", "sostiene": "Alternativa en cuadrantes" },
+    { "id": "F9", "titulo": "Cardiff and Vale UHB, recuento (2024)", "url": "https://cavuhb.nhs.wales/files/policies-procedures-and-guidelines/patient-safety-and-quality/s-patient-safety/swab-instrument-and-needle-count-policy-amp-procedure-pdf/", "sostiene": "Dos personas, en voz audible, grupos de 5" },
+    { "id": "F10", "titulo": "Hospital La Paz, en Enfermería Global (2005)", "url": "https://revistas.um.es/eglobal/article/download/469/452/2075", "sostiene": "Gasas una a una; paquete erróneo fuera. Fuente española, antigua" },
+    { "id": "F11", "titulo": "AORN, 5 preguntas sobre recuento (2026)", "url": "https://www.aorn.org/article/5-retained-surgical-items-questions-answered", "sostiene": "Qué se cuenta lo concreta cada centro; recuento de base" },
+    { "id": "F12", "titulo": "OMS, manual de la lista de verificación (2009)", "url": "https://www.leapfroggroup.org/sites/default/files/Files/WHO_SafeSurgeryChecklistImplementationManual.pdf", "sostiene": "Confirmar en voz alta gasas y agujas; instrumentos con cavidad abierta" }
+  ]
+}

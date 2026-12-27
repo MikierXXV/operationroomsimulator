@@ -1,0 +1,34 @@
+{
+  "formato": 1,
+  "instrumentos": [
+    { "id": "suture-monofilament", "name": "Sutura monofilamento no absorbible", "category": "sutura", "description": "Hilo con aguja para cerrar la piel." },
+    { "id": "syringe-labeled", "name": "Jeringa con anestésico local, etiquetada", "category": "consumible", "description": "Con aguja y etiqueta «Anestésico local»." },
+    { "id": "syringe-unlabeled", "name": "Jeringa sin etiqueta", "category": "consumible", "description": "No se sabe qué contiene." },
+    { "id": "gauze-xray", "name": "Gasa con marca radiopaca", "category": "consumible", "description": "Se ve en una radiografía y se cuenta." },
+    { "id": "gauze-plain", "name": "Gasa sin marca radiopaca", "category": "consumible", "description": "Es para el apósito final." },
+    { "id": "needle-counter", "name": "Contador de agujas", "category": "consumible", "description": "Caja donde se guardan las agujas usadas." },
+    { "id": "drape-fenestrated", "name": "Paño con abertura", "category": "consumible", "description": "Cubre al paciente y deja ver la herida." },
+    { "id": "saline-cup", "name": "Cápsula con suero", "category": "consumible", "description": "Recipiente con suero estéril." },
+    { "id": "adson-plain", "name": "Pinza de Adson sin dientes", "category": "pinza", "description": "Sujeta tejido sin dientes." }
+  ],
+  "rasgos": {
+    "needle-holder": { "anillas": true, "curva": false, "huella": [0.16, 0.06] },
+    "adson-forceps": { "anillas": false, "curva": false, "huella": [0.12, 0.02] },
+    "mayo-scissors": { "anillas": true, "curva": false, "huella": [0.17, 0.07] },
+    "mosquito-forceps": { "anillas": true, "curva": true, "huella": [0.125, 0.05] },
+    "suture-monofilament": { "anillas": false, "curva": false, "huella": [0.1, 0.07] },
+    "syringe-labeled": { "anillas": false, "curva": false, "huella": [0.13, 0.035] },
+    "syringe-unlabeled": { "anillas": false, "curva": false, "huella": [0.13, 0.035] },
+    "gauze-xray": { "anillas": false, "curva": false, "huella": [0.1, 0.1] },
+    "gauze-plain": { "anillas": false, "curva": false, "huella": [0.1, 0.1] },
+    "needle-counter": { "anillas": false, "curva": false, "huella": [0.12, 0.08] },
+    "drape-fenestrated": { "anillas": false, "curva": false, "huella": [0.3, 0.25] },
+    "saline-cup": { "anillas": false, "curva": false, "huella": [0.09, 0.09] },
+    "scalpel-3": { "anillas": false, "curva": false, "huella": [0.13, 0.015] },
+    "blade-10": { "anillas": false, "curva": false, "huella": [0.04, 0.012] },
+    "adson-plain": { "anillas": false, "curva": false, "huella": [0.12, 0.02] },
+    "metzenbaum-scissors": { "anillas": true, "curva": true, "huella": [0.18, 0.07] },
+    "kelly-forceps": { "anillas": true, "curva": true, "huella": [0.14, 0.06] },
+    "retractor-farabeuf": { "anillas": false, "curva": false, "huella": [0.15, 0.03] }
+  }
+}

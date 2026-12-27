@@ -14,6 +14,8 @@ import {
   occlusionReachZ,
   POOL,
   poolLayout,
+  separarLargos,
+  HOLGURA_POOL,
   SURFACE_Y,
   tableBounds,
   TRAY_CAPACITY,
@@ -274,6 +276,14 @@ describe('layout · rejilla del pool', () => {
         expect(d).toBeGreaterThanOrEqual(Math.min(POOL.pitchX, POOL.pitchZ) - 1e-9);
       }
     }
+  });
+
+  it('separa dos piezas largas seguidas sin mover las filas donde no hace falta', () => {
+    const celdas = poolLayout(10);
+    const largos = celdas.map((_, i) => (i === 0 ? 0.39 : i === 1 ? 0.26 : 0.1));
+    const sueltas = separarLargos(celdas, largos);
+    expect(sueltas[1]!.x - sueltas[0]!.x).toBeGreaterThanOrEqual((0.39 + 0.26) / 2 + HOLGURA_POOL - 1e-9);
+    expect(sueltas.slice(5)).toEqual(celdas.slice(5));
   });
 
   it('la separación con la bandeja no depende del número de instrumentos', () => {

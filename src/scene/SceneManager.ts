@@ -23,6 +23,8 @@ import {
   INTERACTION,
   LAMP,
   poolLayout,
+  separarLargos,
+  INSTRUMENT_SCALE,
   SURFACE_Y,
   TABLE,
   TRAY,
@@ -875,7 +877,9 @@ export class SceneManager implements ISceneApi {
     this.cells = { tray: new Array(zoneCapacity('tray')).fill(null) };
 
     this.instrumentNames = new Map(instruments.map((i) => [i.id, i.name]));
-    const celdas = poolLayout(instruments.length);
+    // El tope es el mismo que aplica `InstrumentFactory` a un modelo largo.
+    const largos = instruments.map((i) => Math.min(i.glbLength ?? 0, 0.24) * INSTRUMENT_SCALE);
+    const celdas = separarLargos(poolLayout(instruments.length), largos);
     instruments.forEach((instrument, i) => {
       const celda = celdas[i];
       if (!celda) return;

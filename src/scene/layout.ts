@@ -376,6 +376,30 @@ export function poolLayout(n: number): Cell[] {
   return cells;
 }
 
+/** Hueco mínimo entre dos piezas vecinas de una fila del pool. */
+export const HOLGURA_POOL = 0.04;
+
+/**
+ * Separa las piezas largas de una fila: con el paso fijo de la rejilla, dos de ellas seguidas (la sierra
+ * y el bisturí eléctrico, el Deaver y el portaagujas) se tocaban. Solo corre las filas donde hace falta,
+ * y conserva su centro. `largos` son los de cada celda, ya en metros de escena; 0 si no se sabe.
+ */
+export function separarLargos(cells: Cell[], largos: number[]): Cell[] {
+  const fuera = cells.map((c) => ({ ...c }));
+  for (const z of new Set(cells.map((c) => c.z))) {
+    const fila = fuera.filter((c) => c.z === z).sort((a, b) => a.x - b.x);
+    const antes = (fila[0]!.x + fila[fila.length - 1]!.x) / 2;
+    for (let i = 1; i < fila.length; i++) {
+      const previa = fila[i - 1]!;
+      const minimo = ((largos[fuera.indexOf(previa)] ?? 0) + (largos[fuera.indexOf(fila[i]!)] ?? 0)) / 2 + HOLGURA_POOL;
+      fila[i]!.x = Math.max(fila[i]!.x, previa.x + minimo);
+    }
+    const corrido = (fila[0]!.x + fila[fila.length - 1]!.x) / 2 - antes;
+    for (const c of fila) c.x -= corrido;
+  }
+  return fuera;
+}
+
 // --- Encuadre y visibilidad -----------------------------------------------
 
 /** Rectángulo que abarca las tres zonas: lo que la cámara y la luz tienen que cubrir. */

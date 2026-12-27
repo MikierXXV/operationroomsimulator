@@ -13,7 +13,7 @@ import type { IdVista } from '../../scene/mesas';
 import type { SceneManager } from '../../scene/SceneManager';
 import type { Instrument } from '../../types/contracts';
 import frases from './frases.json';
-import { citaFuentes, erroresVisibles, NOMBRE_GRUPO, siguientePaso, type Contexto, type Paso } from './guia';
+import { citaFuentes, cuantos, erroresVisibles,NOMBRE_GRUPO, siguientePaso, type Contexto, type Paso } from './guia';
 import { boton, nodo, ventana, ventanaAviso, ventanaNota, type BotonVentana } from './pantallas';
 
 export interface OpcionesPartida {
@@ -39,10 +39,6 @@ const VISTAS: [IdVista, string][] = [
   ['ambas', 'Las dos'],
 ];
 const ARMADO_MS = 4000;
-/** Por debajo, los nombres de todas las piezas a la vez tapan la mesa: arrancan ocultos. */
-const ALTO_CON_NOMBRES = 500;
-/** Cada cuántos latidos del reloj (500 ms) vuelve a destellar la pieza que pide la guía. */
-const LATIDOS_DESTELLO = 3;
 const FIN_APRENDER_MS = 900;
 
 export class PartidaMesa {
@@ -58,10 +54,11 @@ export class PartidaMesa {
   private reloj: HTMLElement | null = null;
   private relojId = 0;
   private finId = 0;
-  private nombres = true;
+  /** Todos los nombres a la vez tapan la mesa: salen con su botón. La pieza pedida lleva el suyo siempre. */
+  private nombres = false;
   /** La pieza de la que habla la guía. */
   private objetivo: string | undefined;
-  private latidos = 0;
+  private vista: IdVista = 'auxiliar';
   private saltadas = new Set<string>();
   /** Lo último que ha dicho el circulante. */
   private voz = '';
@@ -122,7 +119,7 @@ export class PartidaMesa {
     this.opciones = opciones;
     this.contexto = this.hacerContexto(operacion, perfil);
     this.saltadas.clear();
-    this.nombres = window.innerHeight > ALTO_CON_NOMBRES;
+    this.nombres = false;
     this.objetivo = undefined;
     this.fase = null;
     this.total = null;
@@ -245,21 +242,28 @@ export class PartidaMesa {
     );
     scene.setNombres(modo === 'aprender' && this.nombres);
     this.ver('auxiliar');
-    this.relojId = window.setInterval(() => {
-      this.pintarReloj();
-      if (this.objetivo && ++this.latidos % LATIDOS_DESTELLO === 0) scene.mesas?.destellar(this.objetivo);
-    }, 500);
+    this.relojId = window.setInterval(() => this.pintarReloj(), 500);
     this.pintar();
   }
 
   private ver(vista: IdVista): void {
+    this.vista = vista;
     this.entorno.scene.verMesa(vista);
     for (const [v, b] of this.vistas) b.setAttribute('aria-pressed', String(v === vista));
+    this.marcarVistaPedida();
     // Una broma al pasar a montar la Mayo en el examen: no depende de si algo va bien o mal.
     if (vista === 'mayo' && this.modo === 'examen' && !this.bromeadoEnMayo) {
       this.bromeadoEnMayo = true;
       this.bromear();
       this.pintar();
+    }
+  }
+
+  /** Si la pieza pedida está en la mesa que no se ve, el botón de esa mesa lo dice. */
+  private marcarVistaPedida(): void {
+    const u = this.objetivo ? this.estado?.unidades.find((x) => x.id === this.objetivo) : undefined;
+    for (const [v, b] of this.vistas) {
+      b.classList.toggle('pide', !!u && this.vista !== 'ambas' && v === u.sitio.mesa && v !== this.vista);
     }
   }
 
@@ -297,11 +301,11 @@ export class PartidaMesa {
     for (const g of GRUPOS) {
       const n = e.recuento[g].senaladas.length;
       if (n > antes.recuento[g].senaladas.length) {
-        this.voz = frases.apuntado.replace('{n}', String(n)).replace('{grupo}', NOMBRE_GRUPO[g]);
+        this.voz = (n === 1 ? frases.apuntadoUno : frases.apuntado).replace('{cuantos}', cuantos(n, g));
       }
       const total = e.recuento[g].declarado;
       if (total !== null && total !== antes.recuento[g].declarado) {
-        this.voz = frases.total.replace('{n}', String(total)).replace('{grupo}', NOMBRE_GRUPO[g]);
+        this.voz = frases.total.replace('{cuantos}', cuantos(total, g));
       }
     }
     if (e.interrupcion && !antes.interrupcion) {
@@ -392,6 +396,9 @@ export class PartidaMesa {
     this.pintarBotones();
     this.pintarReloj();
     pie.replaceChildren();
+    pie.classList.toggle('contando', !!this.total && !e.interrupcion);
+    // Fuera de la guía no se pide ninguna pieza; en examen, nunca.
+    if (this.motor.modo === 'examen' || this.total || e.interrupcion) this.pedir(undefined);
 
     const cabecera = nodo('div', 'mesa-pie-cab');
     const pizarra = GRUPOS.map((g) => {
@@ -436,15 +443,18 @@ export class PartidaMesa {
     if (this.voz) pie.appendChild(nodo('div', 'mesa-voz', `Circulante: ${this.voz}`));
   }
 
+  private pedir(unidad: string | undefined): void {
+    this.objetivo = unidad;
+    this.entorno.scene.mesas?.pedir(unidad ?? null);
+    this.marcarVistaPedida();
+  }
+
   private pintarGuia(pie: HTMLElement, e: EstadoMesa): void {
     const c = this.contexto!;
     const paso = siguientePaso(c, e, this.saltadas);
     if (this.fase && paso.fase !== this.fase && !erroresVisibles(c, e).length) this.bromear();
     this.fase = paso.fase;
-    if (paso.unidad !== this.objetivo) {
-      this.objetivo = paso.unidad;
-      if (paso.unidad) this.entorno.scene.mesas?.destellar(paso.unidad);
-    }
+    this.pedir(paso.unidad);
 
     const fila = nodo('div', 'mesa-fila');
     fila.appendChild(nodo('div', 'mesa-objetivo', paso.texto));
@@ -507,7 +517,7 @@ export class PartidaMesa {
         this.total = null;
         this.voz = '';
         this.motor!.declararTotal(total.grupo, total.n);
-        this.voz = frases.total.replace('{n}', String(total.n)).replace('{grupo}', NOMBRE_GRUPO[total.grupo]);
+        this.voz = frases.total.replace('{cuantos}', cuantos(total.n, total.grupo));
         this.pintar();
       }),
     );

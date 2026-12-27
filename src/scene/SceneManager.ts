@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { DropZone, Instrument, ISceneApi, Pointer } from '../types/contracts';
 import { iluminar, InstrumentFactory, opacar } from './InstrumentFactory';
 import { EscenaMesas, type MontajeMesas, type Rotulable } from './EscenaMesas';
-import { reservasMesa, vistaCamara, type IdVista } from './mesas';
+import { colocarEtiqueta, reservasMesa, vistaCamara, type IdVista } from './mesas';
 import type { EstadoMesa } from '../engine/mesa/tipos';
 import { HandGlove } from './handGlove';
 import { avanzarIntro, curvaIntro } from './intro';
@@ -153,6 +153,9 @@ export class SceneManager implements ISceneApi {
   private filaInferior = 0;
   /** Nombres de zona en modo aprender, en su propia capa. */
   private capaLetreros: HTMLElement | null = null;
+  /** Nombre de la pieza que pide la guía y vista ampliada de la que se toca (pantallas bajas). */
+  private etiquetaPedida: HTMLElement | null = null;
+  private lupa: { marco: HTMLElement; lienzo: HTMLCanvasElement; nombre: HTMLElement; escena: THREE.Scene; firma: string } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -188,6 +191,11 @@ export class SceneManager implements ISceneApi {
     this.capaRotulos = document.createElement('div');
     this.capaRotulos.className = 'rotulos';
     canvas.parentElement?.appendChild(this.capaRotulos);
+    this.etiquetaPedida = document.createElement('div');
+    this.etiquetaPedida.className = 'rotulo-pedida';
+    this.etiquetaPedida.hidden = true;
+    canvas.parentElement?.appendChild(this.etiquetaPedida);
+    this.lupa = crearLupa(canvas.parentElement, this.scene.environment);
     this.resize();
 
     // Las garantías del layout, comprobadas al arrancar en desarrollo. Si alguien mueve una
@@ -749,6 +757,7 @@ export class SceneManager implements ISceneApi {
     this.scene.add(this.mesas.grupo);
     this.mesas.pintar(estado);
     this.vista = 'auxiliar';
+    this.mesas.mostrar(this.vista);
     this.fitCamera();
     return this.mesas;
   }
@@ -759,6 +768,9 @@ export class SceneManager implements ISceneApi {
     this.mesas = null;
     this.borrarRotulos();
     this.capaLetreros?.replaceChildren();
+    if (this.capaLetreros) this.capaLetreros.dataset.firma = '';
+    if (this.etiquetaPedida) this.etiquetaPedida.hidden = true;
+    if (this.lupa) this.lupa.marco.hidden = true;
     this.mostrarEtiqueta(null);
     this.mueblesClasicos.visible = true;
     this.lampara.forEach((o) => (o.visible = true));
@@ -771,6 +783,7 @@ export class SceneManager implements ISceneApi {
   /** Qué mesa se mira: una con su bandeja de espera, o las dos. */
   verMesa(vista: IdVista): void {
     this.vista = vista;
+    this.mesas?.mostrar(vista);
     if (this.mesas) this.fitCamera();
   }
 
@@ -1391,9 +1404,109 @@ export class SceneManager implements ISceneApi {
     // el quirófano del GLB puede llegar tarde.
     const sala = this.salaCargada?.group ?? this.decoradoPropio;
     if (sala) sala.visible = !this.mesas;
+    // Antes que la sala: la ampliada se dibuja en el mismo lienzo y se copia a su recuadro.
+    this.pintarLupa();
     this.renderer.render(this.scene, this.camera);
     this.pintarLetreros();
+    this.pintarPedida();
     this.pintarRotulos();
+  }
+
+  private pintarPedida(): void {
+    const nodo = this.etiquetaPedida;
+    if (!nodo) return;
+    const p = this.mesas?.pedidaVisible();
+    if (!p) {
+      nodo.hidden = true;
+      return;
+    }
+    nodo.hidden = false;
+    if (nodo.textContent !== p.nombre) nodo.textContent = p.nombre;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const puntos = p.esquinas.map((e) => this.enPantalla(e));
+    const pieza = {
+      x0: Math.min(...puntos.map((q) => q.x)), y0: Math.min(...puntos.map((q) => q.y)),
+      x1: Math.max(...puntos.map((q) => q.x)), y1: Math.max(...puntos.map((q) => q.y)),
+    };
+    const m = reservasMesa(w, h, this.manos, this.filaInferior);
+    const s = colocarEtiqueta(
+      pieza,
+      { w: nodo.offsetWidth, h: nodo.offsetHeight },
+      // La lupa también estorba: el nombre no puede quedar debajo.
+      [...this.cajasLetreros(), ...(this.lupa && !this.lupa.marco.hidden ? [this.lupa.marco.getBoundingClientRect()] : [])]
+        .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom })),
+      { x0: 4, y0: m.arriba - 4, x1: w - m.der, y1: h - m.abajo },
+    );
+    nodo.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
+  }
+
+  private cajasLetreros(): DOMRect[] {
+    return [...(this.capaLetreros?.children ?? [])].map((n) => n.getBoundingClientRect());
+  }
+
+  /** La pieza que se toca, grande y con su nombre. Solo en pantallas bajas, donde todas se parecen. */
+  private pintarLupa(): void {
+    const lupa = this.lupa;
+    if (!lupa) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const info = h <= 500 ? this.mesas?.lupa(performance.now()) : null;
+    if (!info) {
+      lupa.marco.hidden = true;
+      lupa.firma = '';
+      return;
+    }
+    lupa.marco.hidden = false;
+    const firma = `${info.clave}|${w}x${h}`;
+    if (firma === lupa.firma) return;
+    lupa.firma = firma;
+
+    const ancho = Math.round(Math.min(260, w * 0.34));
+    const alto = Math.round(Math.min(130, h * 0.3));
+    // Al lado contrario de la pieza, para no taparla.
+    const aLaDerecha = this.enPantalla(new THREE.Vector3(info.x, SURFACE_Y, 0)).x < w / 2;
+    lupa.marco.style.left = `${aLaDerecha ? w - reservasMesa(w, h, this.manos, 0).der - ancho - 4 : 4}px`;
+    lupa.nombre.textContent = info.nombre;
+    lupa.nombre.hidden = !info.nombre;
+    lupa.lienzo.style.width = `${ancho}px`;
+    lupa.lienzo.style.height = `${alto}px`;
+
+    const copia = copiaLimpia(info.modelo);
+    lupa.escena.add(copia);
+    copia.updateMatrixWorld(true);
+    const caja = new THREE.Box3().setFromObject(copia);
+    const t = caja.getSize(new THREE.Vector3());
+    const c = caja.getCenter(new THREE.Vector3());
+    // Cenital y ajustada a la pieza, con el largo a lo ancho.
+    const medio = Math.max(t.x / 2, (t.z / 2) * (ancho / alto), 0.005) * 1.12;
+    const camara = new THREE.OrthographicCamera(-medio, medio, (medio * alto) / ancho, (-medio * alto) / ancho, 0.01, 5);
+    camara.position.set(c.x, c.y + 2, c.z);
+    camara.up.set(0, 0, -1);
+    camara.lookAt(c);
+
+    const r = this.renderer;
+    const pr = r.getPixelRatio();
+    lupa.lienzo.width = Math.round(ancho * pr);
+    lupa.lienzo.height = Math.round(alto * pr);
+    r.setViewport(0, 0, ancho, alto);
+    r.setScissor(0, 0, ancho, alto);
+    r.setScissorTest(true);
+    r.render(lupa.escena, camara);
+    lupa.lienzo
+      .getContext('2d')
+      ?.drawImage(
+        r.domElement, 0, r.domElement.height - lupa.lienzo.height, lupa.lienzo.width, lupa.lienzo.height,
+        0, 0, lupa.lienzo.width, lupa.lienzo.height,
+      );
+    r.setScissorTest(false);
+    r.setViewport(0, 0, w, h);
+    lupa.escena.remove(copia);
+    copia.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+      else mat?.dispose();
+    });
   }
 
   pulseInstrument(instrumentId: string): void {
@@ -1528,7 +1641,11 @@ export class SceneManager implements ISceneApi {
       cajas,
       // Los rótulos pueden subir hasta rozar la barra: la fila del fondo no tiene otro sitio.
       { minX: 4, maxX: w - m.der, minZ: m.arriba - 6, maxZ: h - 4 },
-      obstaculos,
+      // Los letreros («Por colocar», las zonas) tampoco se tapan.
+      [
+        ...obstaculos,
+        ...(this.mesas ? this.cajasLetreros() : []).map((r) => ({ x: r.left + r.width / 2, y: r.top, w: r.width, h: r.height })),
+      ],
     );
 
     if (!this.guias) {
@@ -1717,4 +1834,45 @@ function textoATextura(texto: string): { textura: THREE.CanvasTexture; proporcio
   const textura = new THREE.CanvasTexture(canvas);
   textura.colorSpace = THREE.SRGBColorSpace;
   return { textura, proporcion: ancho / alto };
+}
+
+/** El recuadro de la vista ampliada: un lienzo 2D con el nombre debajo y su propia escenita. */
+function crearLupa(raiz: HTMLElement | null, entorno: THREE.Texture | null) {
+  const marco = document.createElement('div');
+  marco.className = 'mesa-lupa';
+  marco.hidden = true;
+  const lienzo = document.createElement('canvas');
+  const nombre = document.createElement('div');
+  marco.append(lienzo, nombre);
+  raiz?.appendChild(marco);
+  const escena = new THREE.Scene();
+  escena.background = new THREE.Color('#0b2a31');
+  escena.environment = entorno;
+  const luz = new THREE.DirectionalLight('#ffffff', 1.6);
+  luz.position.set(-1, 3, 1);
+  escena.add(luz, new THREE.HemisphereLight('#ffffff', '#223333', 0.8));
+  return { marco, lienzo, nombre, escena, firma: '' };
+}
+
+/** Copia de una pieza sin resaltado ni transparencia, tumbada y a tamaño de modelo. */
+function copiaLimpia(modelo: THREE.Group): THREE.Object3D {
+  const copia = modelo.clone();
+  copia.position.set(0, 0, 0);
+  copia.rotation.set(0, 0, 0);
+  copia.scale.setScalar(1);
+  copia.visible = true;
+  const limpiar = (m: THREE.Material): THREE.Material => {
+    const c = m.clone() as THREE.MeshStandardMaterial;
+    c.emissive?.setHex(0);
+    c.opacity = 1;
+    c.transparent = false;
+    c.depthWrite = true;
+    return c;
+  };
+  copia.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.material) return;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(limpiar) : limpiar(mesh.material);
+  });
+  return copia;
 }

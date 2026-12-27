@@ -1,8 +1,9 @@
 {
   "saludo": "Soy tu circulante. Tú señalas y yo apunto.",
-  "apuntado": "Apuntado: van {n} {grupo}.",
+  "apuntado": "Apuntado: van {cuantos}.",
+  "apuntadoUno": "Apuntado: va {cuantos}.",
   "yaApuntado": "Eso ya lo tengo apuntado.",
-  "total": "{n} {grupo}, en la pizarra.",
+  "total": "{cuantos}, en la pizarra.",
   "devuelto": "Me lo llevo y te traigo otro.",
   "interrupcion": "¡Perdona que te corte! Preguntan por teléfono. ¿Por dónde íbamos?",
   "reanudado": "Vale, seguimos con el recuento.",

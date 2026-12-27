@@ -6,6 +6,7 @@ import {
   buscarHueco,
   columnaBotones,
   destinoEn,
+  colocarEtiqueta,
   distribuir,
   empaquetar,
   ESCALA_MESA,
@@ -145,5 +146,22 @@ describe('encuadre de las mesas', () => {
 
   it('no estropea el encuadre de la mesa de siempre', () => {
     expect(assertLayout()).toEqual([]);
+  });
+});
+
+describe('nombre de la pieza pedida', () => {
+  const limite = { x0: 0, y0: 50, x1: 600, y1: 300 };
+  const tam = { w: 90, h: 20 };
+
+  it('va encima de la pieza si hay sitio', () => {
+    expect(colocarEtiqueta({ x0: 200, y0: 120, x1: 230, y1: 200 }, tam, [], limite)).toEqual({ x: 170, y: 96 });
+  });
+
+  it('no tapa un letrero ni se sale de la pantalla', () => {
+    const pieza = { x0: 4, y0: 60, x1: 34, y1: 140 };
+    const letrero = { x0: 0, y0: 138, x1: 100, y1: 170 };
+    const s = colocarEtiqueta(pieza, tam, [letrero], limite);
+    expect(s.x).toBeGreaterThanOrEqual(pieza.x1);
+    expect(s.y).toBeGreaterThanOrEqual(limite.y0);
   });
 });

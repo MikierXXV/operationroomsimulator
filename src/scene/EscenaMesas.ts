@@ -19,6 +19,7 @@ import {
   empaquetar,
   ESCALA_MESA,
   RODILLO_R,
+  ROTULO_BANDEJA,
   zonaCercana,
   zonaRect,
   type Distribucion,
@@ -65,6 +66,7 @@ interface Pieza3D {
   d: number;
 }
 
+const LUPA_MS = 2200;
 const RADIO_COGER = 0.085;
 const RADIO_MIRAR = 0.03;
 const HISTERESIS = 0.65;
@@ -102,6 +104,14 @@ export class EscenaMesas {
   private marco: THREE.LineLoop;
   private destino: THREE.LineLoop;
   private pulsos = new Map<string, number>();
+  /** Muebles de cada mesa: con una sola a la vista, la otra no se pinta. */
+  private muebles: Record<IdMesa, THREE.Group> = { auxiliar: new THREE.Group(), mayo: new THREE.Group() };
+  private vista: IdMesa | 'ambas' = 'auxiliar';
+  /** La pieza que pide la guía (solo en aprender): marcada hasta que se pida otra. */
+  private pedida: string | null = null;
+  private marcaPedida = crearMarcaPedida();
+  /** Hasta cuándo se sigue enseñando ampliada la última pieza tocada. */
+  private lupaHasta = 0;
 
   constructor(
     private factory: InstrumentFactory,
@@ -111,7 +121,7 @@ export class EscenaMesas {
     this.construir();
     this.marco = crearMarco(AMBAR);
     this.destino = crearMarco(0x7dffb0);
-    this.grupo.add(this.marco, this.destino);
+    this.grupo.add(this.marco, this.destino, this.marcaPedida);
   }
 
   get modo(): Modo {
@@ -124,16 +134,16 @@ export class EscenaMesas {
     const pano = (color: string): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, envMapIntensity: 0.1 });
     const acero = new THREE.MeshStandardMaterial({ color: '#8b959b', metalness: 0.85, roughness: 0.3 });
-    const caja = (r: Rect, alto: number, y: number, mat: THREE.Material): THREE.Mesh => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(r.maxX - r.minX, alto, r.maxZ - r.minZ), mat);
-      m.position.set((r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
-      m.receiveShadow = true;
-      this.grupo.add(m);
-      return m;
-    };
-
     for (const id of ['auxiliar', 'mayo'] as IdMesa[]) {
       const { mesa, bandeja } = this.distribucion[id];
+      const mueble = this.muebles[id];
+      this.grupo.add(mueble);
+      const caja = (r: Rect, alto: number, y: number, mat: THREE.Material): void => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(r.maxX - r.minX, alto, r.maxZ - r.minZ), mat);
+        m.position.set((r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
+        m.receiveShadow = true;
+        mueble.add(m);
+      };
       caja(mesa, 0.04, SURFACE_Y - 0.02, pano(id === 'mayo' ? '#10352b' : '#0e2f39'));
       // La bandeja de espera: metal con borde, para que no se confunda con una zona.
       caja(bandeja, 0.04, SURFACE_Y - 0.02, pano('#27343a'));
@@ -145,15 +155,7 @@ export class EscenaMesas {
         { ...bandeja, minX: bandeja.maxX - borde },
       ]) caja(lado, 0.012, SURFACE_Y + 0.006, acero);
 
-      const pata = new THREE.CylinderGeometry(0.018, 0.018, SURFACE_Y - 0.04);
-      for (const x of [bandeja.minX + 0.05, mesa.minX + 0.05, mesa.maxX - 0.05, bandeja.maxX - 0.05]) {
-        for (const z of [mesa.minZ + 0.05, mesa.maxZ - 0.05]) {
-          const p = new THREE.Mesh(pata, acero);
-          p.position.set(x, (SURFACE_Y - 0.04) / 2, z);
-          this.grupo.add(p);
-        }
-      }
-
+      // Sin patas: desde arriba solo se veían cabos sueltos asomando por los lados.
       const datos = this.montaje.perfil.mesas[id];
       // Los contornos de zona son una pista: solo en aprender.
       if (this.montaje.modo === 'aprender') {
@@ -161,21 +163,76 @@ export class EscenaMesas {
           const r = zonaRect(mesa, zona.rect);
           const marco = crearMarco(0x9fd8d0, 0.55);
           ponerMarco(marco, r, SURFACE_Y + 0.001);
-          this.grupo.add(marco);
+          mueble.add(marco);
         }
       }
     }
 
     const rodillo = this.rodillo();
+    // Más corto que la franja de zonas: un paño posado en la mesa, no una barra de lado a lado.
     if (rodillo) {
-      const largo = rodillo.maxX - rodillo.minX;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(RODILLO_R, RODILLO_R, largo, 16), pano('#4d8f7c'));
-      m.rotation.z = Math.PI / 2;
-      m.position.set((rodillo.minX + rodillo.maxX) / 2, SURFACE_Y + RODILLO_R, rodillo.minZ + RODILLO_R);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.grupo.add(m);
+      const recorte = (rodillo.maxX - rodillo.minX) * 0.07;
+      this.muebles.mayo.add(panoEnrollado(rodillo.minX + recorte, rodillo.maxX - recorte, (rodillo.minZ + rodillo.maxZ) / 2));
     }
+  }
+
+  // --- Vista y ayudas ----------------------------------------------------
+
+  /** Con una mesa a la vista, la otra y sus piezas no se pintan: solo asomaban cortadas. */
+  mostrar(vista: IdMesa | 'ambas'): void {
+    // Al cambiar de mesa, lo elegido antes ya no es lo que se está mirando.
+    if (vista !== this.vista && !this.cogida) {
+      this.lupaHasta = 0;
+      this.elegir(null);
+    }
+    this.vista = vista;
+    this.aplicarVista();
+  }
+
+  private visible(p: Pieza3D): boolean {
+    return this.vista === 'ambas' || p.sitio.mesa === this.vista || this.cogida?.clave === p.clave;
+  }
+
+  private aplicarVista(): void {
+    for (const id of ['auxiliar', 'mayo'] as IdMesa[]) this.muebles[id].visible = this.vista === 'ambas' || this.vista === id;
+    for (const p of this.piezas.values()) p.grupos.forEach((g) => (g.visible = this.visible(p)));
+  }
+
+  /** La pieza que pide la guía, o ninguna. */
+  pedir(id: string | null): void {
+    const clave = this.de(id)?.clave ?? null;
+    if (clave === this.pedida) return;
+    this.pedida = clave;
+    this.pintarMarcas();
+  }
+
+  /** Nombre y las cuatro esquinas de la pieza pedida, si está a la vista. */
+  pedidaVisible(): { id: string; nombre: string; esquinas: THREE.Vector3[] } | null {
+    const p = this.pedida ? this.piezas.get(this.pedida) : undefined;
+    if (!p || !this.visible(p)) return null;
+    const c = p.grupos.get(p.ids[0])!.position;
+    const esquinas = [-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz) => new THREE.Vector3(c.x + (sx * p.w) / 2, c.y, c.z + (sz * p.d) / 2)),
+    );
+    return { id: p.ids[0], nombre: this.nombreDe(p), esquinas };
+  }
+
+  /** La pieza que se está tocando o se acaba de tocar, para verla ampliada. En examen, sin nombre. */
+  lupa(ahora: number): { clave: string; nombre: string; modelo: THREE.Group; x: number } | null {
+    const clave = this.cogida?.clave ?? (ahora < this.lupaHasta ? this.elegida : null);
+    const p = clave ? this.piezas.get(clave) : undefined;
+    const modelo = p?.grupos.get(p.ids[0]);
+    if (!p || !modelo) return null;
+    return {
+      clave: `${p.clave}|${p.largo}`,
+      nombre: this.montaje.modo === 'examen' ? '' : this.nombreDe(p),
+      modelo,
+      x: p.x,
+    };
+  }
+
+  private nombreDe(p: Pieza3D): string {
+    return this.montaje.instrumentos[p.instrumento].name + (p.ids.length > 1 ? ` ×${p.ids.length}` : '');
   }
 
   /** El paño enrollado, de lado a lado de las zonas que tienen orden. */
@@ -297,6 +354,7 @@ export class EscenaMesas {
       const centroZ = f.zFija ?? acotar(z, r.minZ + f.d / 2, r.maxZ - f.d / 2);
       this.asentar(p, acotar(x, r.minX + f.w / 2, r.maxX - f.w / 2), centroZ, f.k, f.aLoAncho, f.zFija !== undefined);
     }
+    this.aplicarVista();
     this.pintarMarcas();
   }
 
@@ -393,6 +451,7 @@ export class EscenaMesas {
     let puntos = mirar ? RADIO_MIRAR : RADIO_COGER;
     const actual = mirar ? undefined : this.de(preferida);
     for (const p of this.piezas.values()) {
+      if (!this.visible(p)) continue;
       let dist = distanciaARect(x, z, this.huella(p));
       // Dentro de varias huellas manda la menor.
       if (dist === 0) dist = -0.001 / (1 + p.w * p.d * 100);
@@ -441,8 +500,10 @@ export class EscenaMesas {
     | { espera: true; mesa: IdMesa }
     | { espera: false; mesa: IdMesa; zona: string; x: number; z: number; hueco: Rect; apartar: { id: string; x: number; z: number }[] }
     | { llena: string } {
-    const { mesa, espera } = destinoEn(this.distribucion, punto.x, punto.z);
-    if (espera) return { espera: true, mesa };
+    const bajo = destinoEn(this.distribucion, punto.x, punto.z);
+    // Lo que no se ve no recibe piezas: a la otra mesa se pasa con su botón.
+    const mesa = this.vista === 'ambas' ? bajo.mesa : this.vista;
+    if (bajo.espera && bajo.mesa === mesa) return { espera: true, mesa };
     const datos = this.montaje.perfil.mesas[mesa];
     const caja = this.distribucion[mesa].mesa;
     const zona = zonaCercana(datos, caja, punto.x, punto.z);
@@ -487,6 +548,7 @@ export class EscenaMesas {
     this.cogida = null;
     this.destino.visible = false;
     if (!p) return;
+    if (c) this.lupaHasta = performance.now() + LUPA_MS;
     if (!c?.movida || !punto) {
       this.disponer();
       return;
@@ -546,8 +608,15 @@ export class EscenaMesas {
     if (p) this.pulsos.set(p.clave, performance.now() + 1200);
   }
 
-  /** Se llama en cada fotograma: solo anima los destellos. */
+  /** Se llama en cada fotograma: anima los destellos y el marco de la pieza pedida. */
   animar(ahora: number): void {
+    const pedida = this.pedida ? this.piezas.get(this.pedida) : undefined;
+    this.marcaPedida.visible = !!pedida && this.visible(pedida);
+    if (pedida && this.marcaPedida.visible) {
+      const c = pedida.grupos.get(pedida.ids[0])!.position;
+      const m = 0.014;
+      ponerMarcaPedida(this.marcaPedida, c.x, c.z, pedida.w + m * 2, pedida.d + m * 2, 0.6 + 0.4 * Math.sin(ahora * 0.006));
+    }
     for (const [clave, hasta] of this.pulsos) {
       const p = this.piezas.get(clave);
       if (!p || ahora >= hasta) {
@@ -563,13 +632,14 @@ export class EscenaMesas {
     for (const p of this.piezas.values()) {
       const cogida = this.cogida?.clave === p.clave && this.cogida.movida;
       const senalada = this.senalada === p.clave;
+      const pedida = this.pedida === p.clave;
       for (const g of p.grupos.values()) {
-        iluminar(g, cogida ? AMBAR : senalada ? VERDE : 0, cogida ? 0.7 : senalada ? 0.45 : 0);
+        iluminar(g, cogida || pedida ? AMBAR : senalada ? VERDE : 0, cogida ? 0.7 : senalada || pedida ? 0.45 : 0);
         opacar(g, cogida ? 0.6 : 1);
       }
     }
     const p = this.de(this.elegida);
-    this.marco.visible = !!p && !this.cogida?.movida;
+    this.marco.visible = !!p && !this.cogida?.movida && this.visible(p);
     if (p) {
       const h = this.huella(p);
       const m = 0.006;
@@ -581,14 +651,14 @@ export class EscenaMesas {
 
   rotulables(): Rotulable[] {
     if (this.montaje.modo === 'examen') return [];
-    return [...this.piezas.values()].map((p) => {
+    return [...this.piezas.values()].filter((p) => this.visible(p) && p.clave !== this.pedida).map((p) => {
       const g = p.grupos.get(p.ids[0])!;
       const ax = Math.cos(p.rotY) * (p.largo * p.k) / 2;
       const az = -Math.sin(p.rotY) * (p.largo * p.k) / 2;
       const c = g.position;
       return {
         id: p.ids[0],
-        nombre: this.montaje.instrumentos[p.instrumento].name + (p.ids.length > 1 ? ` ×${p.ids.length}` : ''),
+        nombre: this.nombreDe(p),
         centro: c.clone(),
         a: new THREE.Vector3(c.x - ax, c.y, c.z - az),
         b: new THREE.Vector3(c.x + ax, c.y, c.z + az),
@@ -621,11 +691,102 @@ export class EscenaMesas {
       const espera: Letrero = {
         texto: 'Por colocar',
         clase: 'mesa',
-        punto: new THREE.Vector3((bandeja.minX + bandeja.maxX) / 2, SURFACE_Y, bandeja.minZ),
+        punto: new THREE.Vector3((bandeja.minX + bandeja.maxX) / 2, SURFACE_Y, bandeja.minZ + ROTULO_BANDEJA / 2),
       };
-      return [...zonas, espera];
+      // Sin nada apoyado, el rollo solo parece una barra: se dice lo que es. No da ninguna pista.
+      const rollo = id === 'mayo' ? this.rodillo() : null;
+      const libre = rollo && ![...this.piezas.values()].some((p) => p.sitio.mesa === 'mayo' && !('espera' in p.sitio));
+      const nombreRollo: Letrero[] = libre
+        ? [{ texto: 'Paño enrollado', clase: 'zona', punto: new THREE.Vector3((rollo.minX + rollo.maxX) / 2, SURFACE_Y, (rollo.minZ + rollo.maxZ) / 2) }]
+        : [];
+      return [...zonas, espera, ...nombreRollo];
     });
   }
+}
+
+/** Marco grueso ámbar con relleno tenue: las líneas de WebGL miden 1 px y en un móvil no se ven. */
+function crearMarcaPedida(): THREE.Group {
+  const grupo = new THREE.Group();
+  const mat = (opacity: number): THREE.MeshBasicMaterial =>
+    new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const relleno = mat(0.22);
+  const borde = mat(1);
+  const plano = new THREE.BoxGeometry(1, 0.001, 1);
+  grupo.add(new THREE.Mesh(plano, relleno));
+  for (let i = 0; i < 4; i++) grupo.add(new THREE.Mesh(plano, borde));
+  grupo.visible = false;
+  return grupo;
+}
+
+function ponerMarcaPedida(grupo: THREE.Group, x: number, z: number, w: number, d: number, pulso: number): void {
+  const g = 0.009;
+  const [relleno, arriba, abajo, izq, der] = grupo.children as THREE.Mesh[];
+  grupo.position.set(x, SURFACE_Y + 0.002, z);
+  relleno.scale.set(w, 1, d);
+  arriba.position.set(0, 0, -d / 2);
+  abajo.position.set(0, 0, d / 2);
+  izq.position.set(-w / 2, 0, 0);
+  der.position.set(w / 2, 0, 0);
+  arriba.scale.set(w + g, 1, g);
+  abajo.scale.set(w + g, 1, g);
+  izq.scale.set(g, 1, d + g);
+  der.scale.set(g, 1, d + g);
+  (relleno.material as THREE.Material).opacity = 0.14 + 0.14 * pulso;
+  (arriba.material as THREE.Material).opacity = 0.65 + 0.35 * pulso;
+}
+
+/**
+ * El paño enrollado de la Mayo: rollo de tela con pliegues, las vueltas a la vista en los extremos y
+ * el faldón suelto apoyado en la mesa, para que no se lea como una barra.
+ */
+function panoEnrollado(minX: number, maxX: number, z: number): THREE.Group {
+  const grupo = new THREE.Group();
+  const largo = maxX - minX;
+  // Azul de paño, para que no se confunda con un larguero de la mesa.
+  const tela = new THREE.MeshStandardMaterial({ color: '#3f78a8', roughness: 1, metalness: 0, envMapIntensity: 0.1 });
+  const sombra = new THREE.MeshStandardMaterial({ color: '#27557d', roughness: 1, metalness: 0, envMapIntensity: 0.1 });
+  const r = RODILLO_R * 1.35;
+  const geo = new THREE.CylinderGeometry(r, r, largo, 20, 48);
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const arruga = 1 + 0.09 * Math.sin(y * 71) + 0.06 * Math.sin(y * 193 + Math.atan2(pos.getZ(i), pos.getX(i)) * 2);
+    // Ni recto ni de grosor parejo: un rollo de tela cede y se estrecha hacia las puntas.
+    const punta = 1 - 0.22 * Math.pow(Math.abs(y) / (largo / 2), 4);
+    pos.setX(i, pos.getX(i) * arruga * punta);
+    pos.setZ(i, pos.getZ(i) * arruga * punta + 0.0035 * Math.sin((y / largo) * Math.PI * 3));
+  }
+  geo.computeVertexNormals();
+  const rollo = new THREE.Mesh(geo, tela);
+  rollo.rotation.z = Math.PI / 2;
+  rollo.position.set((minX + maxX) / 2, SURFACE_Y + RODILLO_R * 0.8, z);
+  rollo.castShadow = rollo.receiveShadow = true;
+  grupo.add(rollo);
+  for (const x of [minX, maxX]) {
+    for (const radio of [r * 0.3, r * 0.65, r]) {
+      const vuelta = new THREE.Mesh(new THREE.TorusGeometry(radio, 0.0016, 6, 20), sombra);
+      vuelta.rotation.y = Math.PI / 2;
+      vuelta.position.set(x, SURFACE_Y + RODILLO_R * 0.8, z);
+      grupo.add(vuelta);
+    }
+  }
+  // El pliegue del borde, a lo largo del rollo, y el faldón bajo él.
+  const pliegue = new THREE.Mesh(new THREE.BoxGeometry(largo * 0.98, 0.002, 0.004), sombra);
+  pliegue.position.set((minX + maxX) / 2, SURFACE_Y + RODILLO_R * 0.8 + r, z + r * 0.35);
+  // El faldón asoma torcido: la última vuelta nunca queda a escuadra.
+  const faldon = new THREE.Mesh(new THREE.BoxGeometry(largo * 0.9, 0.003, r * 3.6), tela);
+  faldon.position.set((minX + maxX) / 2 + largo * 0.025, SURFACE_Y + 0.0015, z + r * 0.9);
+  faldon.rotation.y = 0.022;
+  faldon.receiveShadow = true;
+  grupo.add(pliegue, faldon);
+  // Arrugas que abrazan el rollo.
+  for (const f of [0.17, 0.41, 0.66, 0.85]) {
+    const arruga = new THREE.Mesh(new THREE.TorusGeometry(r * 0.99, 0.0011, 6, 20), sombra);
+    arruga.rotation.y = Math.PI / 2 + (f - 0.5) * 0.7;
+    arruga.position.set(minX + largo * f, SURFACE_Y + RODILLO_R * 0.8, z + 0.0035 * Math.sin((0.5 - f) * Math.PI * 3));
+    grupo.add(arruga);
+  }
+  return grupo;
 }
 
 function acotar(v: number, min: number, max: number): number {

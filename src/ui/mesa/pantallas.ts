@@ -4,6 +4,7 @@
  */
 import type { Insignia } from '../../engine/ProgresoMesa';
 import type { ErrorMesa, Resultado } from '../../engine/mesa/tipos';
+import { quedaPorVer } from '../hudScroll';
 import { citaFuentes, describirError, type Contexto } from './guia';
 
 export interface BotonVentana {
@@ -57,9 +58,27 @@ export function ventana(raiz: HTMLElement, titulo: string, cuerpo: HTMLElement[]
       }),
     );
   }
-  caja.append(nodo('h2', '', titulo), texto, acciones);
+  const mas = boton('hud-mas', '▼ Más abajo', () => texto.scrollBy({ top: texto.clientHeight * 0.8, behavior: 'smooth' }));
+  caja.append(nodo('h2', '', titulo), texto, mas, acciones);
   velo.appendChild(caja);
   raiz.appendChild(velo);
+  const marcar = (): void => {
+    // Primero sin hueco para el aviso, para saber si de verdad no cabe todo.
+    caja.classList.remove('desborda');
+    caja.classList.toggle('desborda', quedaPorVer(0, texto.clientHeight, texto.scrollHeight));
+    caja.classList.toggle('hay-mas', quedaPorVer(texto.scrollTop, texto.clientHeight, texto.scrollHeight));
+  };
+  texto.addEventListener(
+    'scroll',
+    () => caja.classList.toggle('hay-mas', quedaPorVer(texto.scrollTop, texto.clientHeight, texto.scrollHeight)),
+    { passive: true },
+  );
+  const alCambiarTamano = (): void => {
+    if (velo.isConnected) marcar();
+    else window.removeEventListener('resize', alCambiarTamano);
+  };
+  window.addEventListener('resize', alCambiarTamano, { passive: true });
+  marcar();
   return velo;
 }
 
@@ -138,14 +157,17 @@ export function ventanaNota(
     'hud-dim',
     `Tiempo ${tiempo} (no puntúa) · Partida n.º ${r.semilla} · Imprevisto de esta partida: ${r.imprevisto ? IMPREVISTOS[r.imprevisto] : 'ninguno'}`,
   );
-  const cuerpo: HTMLElement[] = [nota, veredicto, datos];
+  // Primero la nota y los fallos con su porqué; el desglose y lo demás, al bajar.
+  const cabecera = nodo('div', 'mesa-nota');
+  cabecera.append(nota, veredicto);
+  const cuerpo: HTMLElement[] = [cabecera, nodo('div', 'hud-sub', 'Qué repasar')];
+  cuerpo.push(r.errores.length ? repaso(c, r.errores, r.graves) : nodo('p', '', 'Nada: la mesa está completa y contada.'));
   if (insignias.length) {
     const fila = nodo('div', 'mesa-insignias');
     for (const i of insignias) fila.appendChild(nodo('span', 'hud-chip', `🏅 ${nombreInsignia(i)}`));
     cuerpo.push(fila);
   }
-  cuerpo.push(tabla, nodo('div', 'hud-sub', 'Qué repasar'));
-  cuerpo.push(r.errores.length ? repaso(c, r.errores, r.graves) : nodo('p', '', 'Nada: la mesa está completa y contada.'));
+  cuerpo.push(nodo('div', 'hud-sub', 'Desglose'), tabla, datos);
   cuerpo.push(nodo('p', 'hud-dim', 'Los pesos y el aprobado son una decisión de diseño de este juego, no un criterio profesional.'));
   ventana(raiz, c.operacion.nombre, cuerpo, botones);
 }

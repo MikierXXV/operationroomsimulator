@@ -2,11 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { cargar } from '../../engine/mesa/cargar';
 import { MotorMesa } from '../../engine/mesa/MotorMesa';
 import type { EstadoMesa, GrupoRecuento, IdMesa, Imprevisto, Unidad } from '../../engine/mesa/tipos';
-import { citaFuentes, describirError, siguientePaso, zonaDeRecuento, type Contexto } from './guia';
+import { citaFuentes, cuantos, describirError, siguientePaso,zonaDeRecuento, type Contexto } from './guia';
 
 const datos = cargar();
 const operacion = datos.operaciones['skin-suture'];
 const c: Contexto = { datos, operacion, perfil: datos.perfiles[operacion.perfil] };
+
+describe('el circulante cuenta en singular y en plural', () => {
+  it('no dice «1 gasas»', () => {
+    expect(cuantos(1, 'gasa')).toBe('1 gasa');
+    expect(cuantos(10, 'gasa')).toBe('10 gasas');
+    expect(cuantos(1, 'instrumento')).toBe('1 instrumento');
+    expect(cuantos(0, 'cortante')).toBe('0 cortantes');
+  });
+});
 
 function motor(imprevisto: Imprevisto | null): MotorMesa {
   return new MotorMesa(

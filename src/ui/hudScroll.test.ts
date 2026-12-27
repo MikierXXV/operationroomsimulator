@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desplazamientoARestaurar } from './hudScroll';
+import { desplazamientoARestaurar, quedaPorVer } from './hudScroll';
 
 /*
  * El HUD se rehace entero en cada cambio de estado, así que sin esto la lista de la bandeja vuelve al
@@ -41,5 +41,13 @@ describe('HUD · conservar el desplazamiento entre redibujados', () => {
 
   it('nunca devuelve un valor negativo', () => {
     expect(desplazamientoARestaurar({ fase: 'preparing', scrollTop: -50 }, 'preparing', 400)).toBe(0);
+  });
+});
+
+describe('Ventanas · aviso de «Más abajo»', () => {
+  it('avisa mientras quede contenido por debajo y calla al llegar al final', () => {
+    expect(quedaPorVer(0, 200, 520)).toBe(true);
+    expect(quedaPorVer(320, 200, 520)).toBe(false);
+    expect(quedaPorVer(0, 300, 302)).toBe(false);
   });
 });

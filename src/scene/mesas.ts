@@ -19,6 +19,8 @@ const CENTRO_Z = -0.35;
 export const RODILLO_R = 0.012;
 /** Aire entre dos piezas de una misma zona. */
 export const HOLGURA = 0.006;
+/** Franja del fondo de cada bandeja de espera reservada al letrero «Por colocar». */
+export const ROTULO_BANDEJA = 0.04;
 
 export type IdVista = IdMesa | 'ambas';
 
@@ -175,7 +177,7 @@ export interface Bulto {
 export function empaquetar(piezas: Bulto[], bandeja: Rect): { escala: number; centros: { x: number; z: number }[] } {
   const borde = 0.012;
   const ancho = bandeja.maxX - bandeja.minX - borde * 2;
-  const fondo = bandeja.maxZ - bandeja.minZ - borde * 2;
+  const fondo = bandeja.maxZ - bandeja.minZ - borde * 2 - ROTULO_BANDEJA;
   const intentar = (s: number): { x: number; z: number }[] | null => {
     const filas: { indices: number[]; ancho: number; alto: number }[] = [];
     for (let i = 0; i < piezas.length; i++) {
@@ -192,7 +194,7 @@ export function empaquetar(piezas: Bulto[], bandeja: Rect): { escala: number; ce
     const alto = filas.reduce((a, f) => a + f.alto, 0) + HOLGURA * Math.max(0, filas.length - 1);
     if (alto > fondo) return null;
     const centros: { x: number; z: number }[] = new Array(piezas.length);
-    let z = bandeja.minZ + borde;
+    let z = bandeja.minZ + borde + ROTULO_BANDEJA;
     for (const fila of filas) {
       let x = bandeja.minX + borde + (ancho - fila.ancho) / 2;
       for (const i of fila.indices) {
@@ -255,4 +257,49 @@ export function reservasMesa(w: number, h: number, manos: boolean, filaInferior:
     arriba: manos && h > 500 ? 68 : 56,
     abajo: Math.max(filaInferior, manos ? 56 : 8),
   };
+}
+
+/** Caja en píxeles de pantalla (`x0`, `y0` arriba a la izquierda). */
+export interface CajaPx {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Dónde poner el nombre de la pieza pedida: pegado a ella, encima, debajo o a un lado, dentro de
+ * `limite` y sin tapar los letreros. Devuelve la esquina superior izquierda; si todos los sitios
+ * pisan algo, el que menos.
+ */
+export function colocarEtiqueta(
+  pieza: CajaPx,
+  tam: { w: number; h: number },
+  obstaculos: CajaPx[],
+  limite: CajaPx,
+): { x: number; y: number } {
+  const cx = (pieza.x0 + pieza.x1) / 2;
+  const cy = (pieza.y0 + pieza.y1) / 2;
+  const sitios = [
+    { x: cx - tam.w / 2, y: pieza.y0 - tam.h - 4 },
+    { x: cx - tam.w / 2, y: pieza.y1 + 4 },
+    { x: pieza.x1 + 6, y: cy - tam.h / 2 },
+    { x: pieza.x0 - tam.w - 6, y: cy - tam.h / 2 },
+  ];
+  const cruce = (a: CajaPx, b: CajaPx): number =>
+    Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  let mejor = sitios[0];
+  let coste = Infinity;
+  for (const s of sitios) {
+    const x = Math.min(limite.x1 - tam.w, Math.max(limite.x0, s.x));
+    const y = Math.min(limite.y1 - tam.h, Math.max(limite.y0, s.y));
+    const caja = { x0: x, y0: y, x1: x + tam.w, y1: y + tam.h };
+    // Tapar la propia pieza es lo peor: es la que hay que ver.
+    const c = obstaculos.reduce((a, o) => a + cruce(caja, o), 0) + 3 * cruce(caja, pieza);
+    if (c < coste) {
+      coste = c;
+      mejor = { x, y };
+    }
+  }
+  return mejor;
 }

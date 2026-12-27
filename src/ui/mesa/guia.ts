@@ -38,6 +38,11 @@ export const NOMBRE_GRUPO: Record<GrupoRecuento, string> = {
   instrumento: 'instrumentos',
 };
 
+/** «1 gasa», «2 gasas». */
+export function cuantos(n: number, grupo: GrupoRecuento): string {
+  return `${n} ${n === 1 ? grupo : NOMBRE_GRUPO[grupo]}`;
+}
+
 const NOMBRE_MESA: Record<IdMesa, string> = { auxiliar: 'la mesa auxiliar', mayo: 'la Mayo' };
 
 export function nombreDe(c: Contexto, instrumento: string): string {
@@ -225,12 +230,18 @@ export function siguientePaso(c: Contexto, e: EstadoMesa, saltadas: ReadonlySet<
     if (!mal && !falta) continue;
     const nombre = citar(c, pieza.instrumento);
     const zona = c.perfil.mesas.mayo.zonas[sitio(pieza.zona!)[1]].rotulo;
-    const enAuxiliar = unidades.some((u) => u.sitio.mesa !== 'mayo');
+    const fuera = unidades.find((u) => u.sitio.mesa !== 'mayo');
+    // Se dice dónde está de verdad: en la auxiliar ya no está «Por colocar», sino en una zona.
+    const donde = !fuera
+      ? ''
+      : 'espera' in fuera.sitio
+        ? '«Por colocar»'
+        : `«${c.perfil.mesas.auxiliar.zonas[fuera.sitio.zona].rotulo}»`;
     return {
       fase: 'mayo',
-      texto: enAuxiliar
-        ? `Monta la Mayo: en «Auxiliar», toca ${nombre} y pulsa «A la Mayo». Después, en «Mayo», arrastra la pieza a «${zona}».`
-        : `Monta la Mayo: en la vista «Mayo», arrastra ${nombre} a «${zona}».`,
+      texto: fuera
+        ? `Monta la Mayo: pulsa «Auxiliar», toca ${nombre} (está en ${donde}) y pulsa «A la Mayo».`
+        : `Monta la Mayo: en la mesa «Mayo», arrastra ${nombre} a «${zona}».`,
       porque: pieza.porque,
       unidad: (unidades.find((u) => u.sitio.mesa !== 'mayo') ?? unidades[0]).id,
     };

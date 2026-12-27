@@ -200,6 +200,8 @@ export class Hud {
     // Con las manos, las dianas tienen que ser mucho más grandes: el puntero va suavizado y tiembla.
     this.root.classList.toggle('modo-manos', this.mode === 'hands');
     this.root.innerHTML = '';
+    // Tras el menú, un fondo liso: la sala asomaba a trozos tras el título y la bandeja salía vacía.
+    this.root.classList.toggle('en-menu', !state || state.phase === 'menu');
     this.root.appendChild(this.topBar());
 
     if (!state || state.phase === 'menu') {

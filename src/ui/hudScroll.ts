@@ -41,3 +41,8 @@ export function desplazamientoARestaurar(
   if (maximo <= 0) return 0;
   return Math.max(0, Math.min(guardado.scrollTop, maximo));
 }
+
+/** ¿Queda contenido por debajo de lo que se ve? El margen absorbe redondeos. */
+export function quedaPorVer(scrollTop: number, clientHeight: number, scrollHeight: number): boolean {
+  return scrollHeight - clientHeight - scrollTop > 4;
+}

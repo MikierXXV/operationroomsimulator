@@ -1003,7 +1003,55 @@ html, body {
   white-space: nowrap;
 }
 .mesa-btn[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: #05201f; font-weight: 700; }
-.mesa-btn:disabled { opacity: 0.45; cursor: default; }
+/* Apagado, pero legible (AA): sin opacidad, que dejaba el texto en nada sobre la mesa. */
+.mesa-btn:disabled { color: #9db8b6; background: #08171b; border-style: dashed; cursor: default; }
+/* La pieza que pide la guía está en la otra mesa. */
+.mesa-btn.pide { border-color: #ffd23f; box-shadow: 0 0 0 2px #ffd23f; }
+.rotulo-pedida {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #171200;
+  background: #ffd23f;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.mesa-lupa {
+  position: absolute;
+  z-index: 6;
+  top: 52px;
+  overflow: hidden;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: #0b2a31;
+  text-align: center;
+  pointer-events: none;
+}
+.mesa-lupa canvas { display: block; }
+.mesa-lupa div { padding: 2px 6px; font-size: 14px; font-weight: 700; line-height: 1.25; }
+.mesa-lupa[hidden], .mesa-lupa div[hidden], .rotulo-pedida[hidden] { display: none; }
+.mesa-nota { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.mesa-nota p { font-weight: 700; }
+.mesa-ventana .hud-mas { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; cursor: pointer; }
+.mesa-ventana.desborda .hud-mas { display: block; visibility: hidden; }
+.mesa-ventana.hay-mas .hud-mas { visibility: visible; }
+.mesa-ventana-cuerpo { touch-action: pan-y; overscroll-behavior: contain; }
+#hud.en-menu::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 100% at 30% 40%, #14333a, #081418 75%);
+  pointer-events: none;
+}
+/* En las mesas el HUD no se redibuja: conserva la clase del menú y taparía la sala. */
+.modo-mesas #hud.en-menu::before { display: none; }
 .mesa-vista + .mesa-btn:not(.mesa-vista) { margin-top: 8px; }
 .mesa-aviso {
   position: absolute;
@@ -1045,8 +1093,26 @@ html, body {
   .mesa-btn { font-size: 12px; padding: 2px 4px; }
   .mesa-barra { gap: 5px; left: 4px; }
   .mesa-barra .mesa-btn { min-width: 44px; }
-  .mesa-pie { right: 92px; height: 62px; font-size: 12px; }
-  .mesa-pie-cab { font-size: 12px; }
+  /* Alto para la pizarra y una fila de botones: con menos, la pizarra subía encima de la bandeja. */
+  .mesa-pie { right: 92px; height: 68px; font-size: 12px; }
+  .mesa-pie-cab { font-size: 12px; flex-wrap: nowrap; white-space: nowrap; }
+  /* El total, en una sola fila: en dos tapaba el borde de la mesa. */
+  .mesa-pie.contando .mesa-pie-cab { display: none; }
+  .mesa-total { flex-wrap: nowrap; gap: 3px; align-self: flex-start; }
+  .mesa-total strong { display: none; }
+  .mesa-total .mesa-btn { min-width: 44px; }
+  .mesa-ventana { width: min(780px, 100%); }
+  .mesa-ventana h2 { font-size: 15px; margin-bottom: 2px; }
+  .mesa-ventana-cuerpo p { margin: 3px 0; }
+  .mesa-ventana .hud-sub { margin: 4px 0 2px; }
+  .mesa-lupa { top: 50px; }
+  .mesa-ventana .hud-mas { min-height: 44px; }
+  .mesa-lupa div { font-size: 13px; }
+  /* El menú: que quepan las dos filas de botones de la tarjeta. */
+  .hud-menu h2 + .hud-dim { display: none; }
+  .hud-menu .hud-opcard-mesa { gap: 2px; }
+  .hud-menu .hud-modos { margin-top: 4px; }
+  .hud-menu .hud-modos .hud-btn { min-height: 44px; padding: 4px; }
   /* El circulante habla arriba, entre la barra y «Usar manos»: abajo le quitaría alto a la mesa. */
   .mesa-pie > .mesa-voz {
     position: fixed;

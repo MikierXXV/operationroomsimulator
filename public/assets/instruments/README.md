@@ -65,8 +65,8 @@ anillas hacia −X, origen en el centro. Sin texturas ni compresión.
 
 | Fichero | Instrumento | Triángulos | KB |
 |---|---|---|---|
-| `portaagujas.glb` | Portaagujas de Mayo-Hegar, 16 cm, con insertos de carburo (anillas doradas) | 6.762 | 143 |
-| `adson-con-dientes.glb` | Pinza de Adson con dientes 1×2, 12 cm | 3.182 | 85 |
+| `portaagujas.glb` | Portaagujas de Mayo-Hegar, 16 cm, con insertos de carburo (anillas doradas) | 5.468 | 151 |
+| `adson-con-dientes.glb` | Pinza de Adson con dientes 1×2, 12 cm | 3.332 | 86 |
 
 Los GLB de antes (`surgical_instrument.glb`, `wenschel_hemostat.glb`) se conservan.
 
@@ -84,12 +84,13 @@ publica 15 cm, escalada a 16.
 | Largo total | 160 | P, [KLS Martin 20-642-16-07](https://www.klsmartin.com/shop/en/products/product/20-642-16-07/) |
 | Zona de presa | 14 | P, FST 12004 |
 | Punta a articulación | 30 | F, FST 12004 |
-| Caja de la articulación (ancho × largo × grueso) | 8,7 × 21,5 × 5,2 | F |
+| Caja de la articulación (ancho × largo × grueso) | 8,8 × 21,5 × 5,3, con los extremos fundidos en vástagos y mandíbulas | F |
 | Mandíbulas juntas: ancho en la base y en la punta | 7,3 y 2 | E: algo más macizas que las de la foto (5 y 2), para que no parezca un Crile-Wood |
 | Vástagos (ancho) | 4,8 a 3,5 | F |
 | Anillas, exterior | 32 × 25 | F |
 | Separación entre centros de anillas, cerrado | 36 | E |
-| Cremallera: 3 dientes por rama | — | F (un brazo); el otro, E |
+| Cremallera: dos lengüetas solapadas, 3 dientes de 0,85 por rama, paso 1,5 | — | F (número); medidas E |
+| Inserto de carburo: placa de 13,5 con estriado cruzado de paso 0,9 y 0,26 de relieve | — | E: estrías más gruesas que las reales, para que se vean |
 | Anillas y arranque dorados | — | Aspecto habitual de los de carburo: [ficha de distribuidor](https://vubu-medical.de/en/surgical-instruments/mayo-hegar-needle-holder-width-tungsten-carbid-inserts-16-0cm.html) |
 
 Pinza de Adson, sobre la [FST 11027-12](https://finescience.com/adson-forceps-1x2-teeth/11027-12).
@@ -97,16 +98,17 @@ Pinza de Adson, sobre la [FST 11027-12](https://finescience.com/adson-forceps-1x
 | Medida | Valor | Origen |
 |---|---|---|
 | Largo total | 120 | P |
-| Punta (ancho × grueso) | 1,5 × 1,9 | P (1,5 × 2) |
+| Punta (ancho × grueso) | 2 × 1,25, redondeada | E: el fabricante publica 1,5 × 2; ensanchada para separar los dos dientes |
 | Cuello fino | 1,6–2 de ancho, 16 de largo | F |
 | Ancho máximo del agarre | 11,9 | F/E |
 | Zona estriada | de 27 a 70 desde la punta | F |
 | Grueso de cada rama | 1,1–1,45 | F |
-| Dientes (1 arriba, 2 abajo) | ≈1,3 de alto visible | E: mayores que los ≈0,8 publicados, para que se vean |
+| Dientes (1 arriba, 2 abajo, separados 1,5 entre centros) | ≈2 de alto | E: mayores que los reales, para que se vean |
 | Separación entre puntas en reposo | ≈8 | E |
 
-Sin comprobar con un instrumentista. Las estrías cruzadas de la cara interna del portaagujas solo se
-insinúan en el perfil dentado.
+Sin comprobar con un instrumentista. Las estrías van en geometría, sin textura. Con `abierto` tras la
+ruta de salida, `portaagujas.py` genera las ramas abiertas; solo sirve para la hoja de revisión
+(`docs/plan/capturas/piloto/cap.mjs` y `hoja.py`), no se publica.
 
 ## Modelos CC BY 4.0 verificados (descargables en Sketchfab)
 

@@ -35,7 +35,7 @@ def material(nombre, color, rugosidad, metal=1.0):
 
 def acero():
     # Más oscuro que el acero real: el visor y la mesa lo iluminan fuerte y con 0.6 salía blanco.
-    return material('acero_satinado', (0.27, 0.28, 0.30), 0.25)
+    return material('acero_satinado', (0.27, 0.28, 0.30), 0.21)
 
 
 def _malla(nombre, bm, mat, angulo_canto=40.0):
@@ -68,18 +68,18 @@ def barrido(nombre, puntos, mat, n=12, exponente=3.2, cerrado=False):
     El ancho se mide en horizontal y perpendicular al recorrido; el grueso, hacia Z. Los extremos
     se cierran con un bisel corto para que no queden cantos vivos.
     """
-    pts = [(Vector(p[:3]), p[3], p[4]) for p in puntos]
+    pts = [(Vector(p[:3]), p[3], p[4], p[5] if len(p) > 5 else exponente) for p in puntos]
     if not cerrado:
         def tapa(a, b):
             d = (a[0] - b[0]).normalized()
             r = min(a[1], a[2]) * 0.16
-            return (a[0] + d * r, a[1] * 0.62, a[2] * 0.62)
+            return (a[0] + d * r, a[1] * 0.62, a[2] * 0.62, a[3])
         pts = [tapa(pts[0], pts[1])] + pts + [tapa(pts[-1], pts[-2])]
     bm = bmesh.new()
-    base = _seccion(n, exponente)
     anillos = []
     total = len(pts)
-    for i, (p, w, t) in enumerate(pts):
+    for i, (p, w, t, e) in enumerate(pts):
+        base = _seccion(n, e)
         ant = pts[(i - 1) % total if cerrado else max(i - 1, 0)][0]
         sig = pts[(i + 1) % total if cerrado else min(i + 1, total - 1)][0]
         d = (sig - ant).normalized()

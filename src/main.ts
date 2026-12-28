@@ -157,6 +157,8 @@ hud.setMesas(
 // El decorado solo se acredita si de verdad se ha cargado: si el `.glb` falta y se juega con la sala
 // propia, citar a su autor sería falso.
 void scene.whenRoomLoaded().then((info) => {
+  // El velo del menú deja ver la sala solo cuando ya está; sin ella se queda el fondo liso.
+  if (info) appRoot.classList.add('sala-lista');
   if (info) hud.setSceneCredit(CREDITO_SALA.nombre, CREDITO_SALA);
 });
 
@@ -395,9 +397,12 @@ function frame(): void {
   } else if (!grab.isHolding() && handUi.update(latestPointers)) {
     scene.clearCursors();
   } else {
-    handUi.reposo();
+    // Solo al llevar algo en la mano: si no, un microcorte reiniciaría el anillo de la interfaz.
+    if (grab.isHolding()) handUi.reposo();
     grab.update(latestPointers);
   }
+  // Detrás del menú, la sala con su propia cámara. En las mesas el motor sigue en 'menu'.
+  scene.setMenu(engine.getState().phase === 'menu' && !scene.mesas);
   scene.render();
   requestAnimationFrame(frame);
 }

@@ -51,12 +51,13 @@ export function ventana(raiz: HTMLElement, titulo: string, cuerpo: HTMLElement[]
   texto.append(...cuerpo);
   const acciones = nodo('div', 'mesa-ventana-acciones');
   for (const b of botones) {
-    acciones.appendChild(
-      boton(`hud-btn${b.principal ? ' primary' : ''}`, b.texto, () => {
-        velo.remove();
-        b.accion();
-      }),
-    );
+    const nuevo = boton(`hud-btn${b.principal ? ' primary' : ''}`, b.texto, () => {
+      velo.remove();
+      b.accion();
+    });
+    // Abandonan la partida: con la mano piden mantener más tiempo.
+    if (/Menú|Repetir|Salir/.test(b.texto)) nuevo.dataset.riesgo = '';
+    acciones.appendChild(nuevo);
   }
   const mas = boton('hud-mas', '▼ Más abajo', () => texto.scrollBy({ top: texto.clientHeight * 0.8, behavior: 'smooth' }));
   caja.append(nodo('h2', '', titulo), texto, mas, acciones);

@@ -668,3 +668,15 @@ Normas para todas: reclamar los ficheros antes de tocarlos; sin dependencias nue
 - **Aceptación.** Lista completa, con captura de cada pantalla. Cada fallo, con los pasos para repetirlo.
 - **PARADA 2.** Migue juega con las manos delante de su webcam, que es lo único que no se puede probar sin él. Luego
   decide si se publica y a quién se le pasa el cuestionario.
+
+## 14. Menú y botones con la mano (28-12-2026, tras probar Migue)
+
+**El menú enseña el quirófano.** Detrás del panel se ve la sala del GLB con cámara propia, que se mece despacio (quieta
+con `prefers-reduced-motion`); se ocultan la mesa de juego y su lámpara y se enseñan los muebles que al jugar se
+apartan. El fondo liso se queda mientras carga o si el modelo falta. Al jugar, la cámara de cada modo es la de siempre.
+
+**Los botones se pulsan apuntando y manteniendo** (0,9 s, `MANTENER_MS`), con imán de 40 px. El pellizco sigue como
+atajo, medido respecto al tamaño de la mano solo en la interfaz; el agarre de piezas no cambia. Lo que abandona o borra
+la partida pide 1,8 s (o los dos pellizcos de siempre). Una pulsación por visita, y tras cambiar de pantalla hay que
+mover la mano. La mano abierta no detiene el anillo (es la postura de reposo); dos dedos, puño y pinza sí. En el visor de
+la ficha, la ✕ y el zoom llevan el mismo anillo.

@@ -45,6 +45,13 @@ import {
  */
 const ZONAS_CON_HUECOS: BinZone[] = ['tray'];
 
+/** Plano del menú: la sala entera desde su lado abierto, mirando a su mesa de operaciones. */
+const MENU = {
+  posicion: [-3.1, 3.2, 3.4] as [number, number, number],
+  mira: [-1.3, 0.8, -2.8] as [number, number, number],
+  fov: 46,
+};
+
 interface InstrumentSlot {
   group: THREE.Group;
   poolPosition: THREE.Vector3;
@@ -143,6 +150,10 @@ export class SceneManager implements ISceneApi {
   private introMs = 0;
   private introDesde: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private introHasta: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+
+  /** Menú de niveles: cámara propia sobre la sala, sin mesa ni lámpara de juego. */
+  private enMenu = false;
+  private intensidadJuego = 0;
 
   /** La mesa única y su bandeja: se ocultan cuando se montan las dos mesas. */
   private mueblesClasicos = new THREE.Group();
@@ -315,6 +326,7 @@ export class SceneManager implements ISceneApi {
       this.decoradoPropio = null;
     }
     this.salaCargada = sala;
+    sala.invasores.forEach((o) => (o.visible = this.enMenu));
     return sala;
   }
 
@@ -362,6 +374,7 @@ export class SceneManager implements ISceneApi {
   private static readonly INTRO_GRACIA_MS = 500;
 
   playIntro(durationMs = SceneManager.INTRO_MS): void {
+    this.setMenu(false);
     const destino = {
       pos: new THREE.Vector3(...CAMERA.position),
       target: new THREE.Vector3(...CAMERA.target),
@@ -747,6 +760,7 @@ export class SceneManager implements ISceneApi {
 
   /** Cambia la mesa única por la auxiliar y la de Mayo, pintando `estado`. */
   montarMesas(montaje: MontajeMesas, estado: EstadoMesa): EscenaMesas {
+    this.setMenu(false);
     this.desmontarMesas();
     this.introActivo = false;
     this.clearInstruments();
@@ -1389,6 +1403,7 @@ export class SceneManager implements ISceneApi {
 
   render(): void {
     this.stepIntro();
+    if (this.enMenu) this.moverCamaraMenu();
 
     // Parpadeo temporal de instrumentos "localizados" desde el checklist.
     if (this.pulses.size > 0) {
@@ -1573,6 +1588,50 @@ export class SceneManager implements ISceneApi {
     this.camera.fov = e.fov;
     this.camera.setViewOffset(w, h, e.offsetX, e.offsetY, w, h);
     this.encuadreRecortado = e.recortado;
+    // El recorte se sigue midiendo con la mesa de juego; lo que se ve en el menú es la sala.
+    if (this.enMenu) this.encuadrarMenu();
+  }
+
+  /** Entra o sale del plano del menú. Al salir, la cámara de juego vuelve exactamente a su sitio. */
+  setMenu(enMenu: boolean): void {
+    if (enMenu === this.enMenu) return;
+    this.enMenu = enMenu;
+    this.introActivo = false;
+    this.mueblesClasicos.visible = !enMenu;
+    this.lampara.forEach((o) => (o.visible = !enMenu));
+    // Sin mesa ni muebles apartados, el foco quirúrgico solo dejaría un brillo en el suelo.
+    this.salaCargada?.invasores.forEach((o) => (o.visible = enMenu));
+    if (this.focos) {
+      const { principal } = this.focos;
+      if (enMenu) this.intensidadJuego = principal.intensity;
+      principal.intensity = enMenu ? this.intensidadJuego * 0.2 : this.intensidadJuego;
+    }
+    this.camera.position.set(...CAMERA.position);
+    this.camera.lookAt(...CAMERA.target);
+    this.fitCamera();
+  }
+
+  /** La sala queda en el hueco libre: a la izquierda del panel, o encima si el panel va abajo. */
+  private encuadrarMenu(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
+    const panel = Math.min(420, w * 0.4);
+    this.camera.fov = panelAbajo ? 68 : MENU.fov;
+    this.camera.setViewOffset(w, h, panelAbajo ? 0 : panel / 2, panelAbajo ? h * 0.22 : 0, w, h);
+    this.moverCamaraMenu();
+  }
+
+  private moverCamaraMenu(): void {
+    const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const t = reducido ? 0 : performance.now() / 1000;
+    const [x, y, z] = MENU.posicion;
+    this.camera.position.set(
+      x + Math.sin((t * Math.PI * 2) / 46) * 0.45,
+      y + Math.sin((t * Math.PI * 2) / 61) * 0.12,
+      z,
+    );
+    this.camera.lookAt(...MENU.mira);
   }
 
   /** Con las manos la barra es más alta y sale el cartel de gestos: hay que reencuadrar. */

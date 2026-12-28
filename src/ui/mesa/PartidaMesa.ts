@@ -285,12 +285,19 @@ export class PartidaMesa {
         accion();
         return;
       }
+      // Mantener la mano el doble de tiempo ya es deliberado; no hace falta preguntar.
+      if (b.dataset.mantenido) {
+        accion();
+        return;
+      }
       b.textContent = pregunta;
       desarmar = window.setTimeout(() => {
         desarmar = 0;
         b.textContent = texto;
       }, ARMADO_MS);
     });
+    b.dataset.clave = texto;
+    b.dataset.riesgo = '';
     return b;
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Mantener } from '../interaction/mantener';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Instrument, Pointer } from '../types/contracts';
 import { InstrumentFactory } from '../scene/InstrumentFactory';
@@ -22,6 +23,7 @@ export class InstrumentInspector {
   private hintEl: HTMLElement;
   /** Punto que sigue a la mano dentro del visor: sin él, «pellizca fuera» sería a ciegas. */
   private handCursor: HTMLElement;
+  private mantener = new Mantener();
 
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -190,6 +192,27 @@ export class InstrumentInspector {
    * Se descartó «mano abierta» como gesto de cierre: la mano abierta es la postura de reposo, así
    * que la ficha se cerraría sola en cuanto alguien dejara de pellizcar.
    */
+  /** El mismo anillo de «mantener» que en el resto de botones, para la ✕ y el zoom. */
+  private mantenerBotones(mano: Pointer | undefined): void {
+    const botones = [this.closeBtn, ...this.zoomBtns];
+    const salida = this.mantener.paso({
+      ahora: performance.now(),
+      punto: mano ? { x: mano.x * window.innerWidth, y: mano.y * window.innerHeight } : null,
+      dianas: botones.map((b, i) => {
+        const r = b.getBoundingClientRect();
+        return { clave: String(i), izq: r.left, arr: r.top, der: r.right, aba: r.bottom };
+      }),
+      // Pellizcando se gira la pieza o ya se ha pulsado.
+      quieto: mano?.isPinching ?? false,
+    });
+    this.handCursor.style.setProperty('--avance', String(salida.avance));
+    this.handCursor.classList.toggle('manteniendo', salida.avance > 0);
+    if (salida.pulsar === null) return;
+    const boton = botones[Number(salida.pulsar)];
+    if (boton === this.closeBtn) this.close();
+    else this.zoomPor(PASO_ZOOM ** Number(boton.dataset.zoom));
+  }
+
   handlePointers(pointers: Pointer[]): void {
     if (!this.open_) return;
 
@@ -242,6 +265,7 @@ export class InstrumentInspector {
         this.dragging = false;
       }
     }
+    this.mantenerBotones(manos[0]);
   }
 
   /** ¿El punto normalizado cae dentro de ese elemento? */
@@ -284,6 +308,8 @@ export class InstrumentInspector {
 
     this.handDrag.clear();
     this.wasPinching.clear();
+    this.mantener.cambiarPantalla();
+    this.handCursor.classList.remove('manteniendo');
     this.overlay.classList.add('open');
     this.open_ = true;
     this.resize();

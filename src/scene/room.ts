@@ -102,6 +102,8 @@ export interface RoomLoadResult {
   triangulos: number;
   mallas: number;
   podadas: number;
+  /** Lo que estorba a la mesa de juego: oculto al jugar, a la vista en el plano del menú. */
+  invasores: THREE.Object3D[];
 }
 
 /**
@@ -149,7 +151,7 @@ export async function loadOperatingRoom(baseUrl: string): Promise<RoomLoadResult
   group.updateMatrixWorld(true);
 
   // 2. Poda de lo que cae dentro del volumen de juego.
-  const podadas = podarInvasores(group);
+  const invasores = podarInvasores(group);
 
   // 3. Ajustes de render: nada del decorado proyecta sombras (la única luz con sombra es el foco
   //    sobre la mesa, y hacerle calcular 400 mallas más por frame no aporta nada visible).
@@ -172,17 +174,17 @@ export async function loadOperatingRoom(baseUrl: string): Promise<RoomLoadResult
     }
   });
 
-  return { group, triangulos: Math.round(triangulos), mallas, podadas };
+  return { group, triangulos: Math.round(triangulos), mallas, podadas: invasores.length, invasores };
 }
 
 /**
- * Quita las mallas que invaden el volumen de juego.
+ * Oculta las mallas que invaden el volumen de juego.
  *
  * Se mide malla a malla y no por grupos: los muebles del modelo vienen agrupados de forma arbitraria
  * y un grupo puede tener una pata dentro y el resto fuera. La caja se calcula en MUNDO, ya con el
  * encaje aplicado, que es donde importa el solape.
  */
-function podarInvasores(group: THREE.Group): number {
+function podarInvasores(group: THREE.Group): THREE.Object3D[] {
   const fuera: THREE.Object3D[] = [];
   const caja = new THREE.Box3();
   group.traverse((o) => {
@@ -199,8 +201,8 @@ function podarInvasores(group: THREE.Group): number {
     const esSuelo = caja.max.y - caja.min.y < 0.9 && caja.min.y < 0.2;
     if (invade && !esSuelo) fuera.push(m);
   });
-  for (const o of fuera) o.removeFromParent();
-  return fuera.length;
+  for (const o of fuera) o.visible = false;
+  return fuera;
 }
 
 /**

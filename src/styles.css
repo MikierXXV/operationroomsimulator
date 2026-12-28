@@ -585,6 +585,18 @@ html, body {
 }
 .mano-pulsado { transform: scale(0.97); filter: brightness(1.25); }
 
+/* Anillo que se llena mientras se mantiene la mano sobre un botón. */
+.hand-cursor.manteniendo::after,
+.inspector-hand.manteniendo::after {
+  content: '';
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent-warm) calc(var(--avance) * 1turn), rgba(6, 14, 18, 0.6) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+
 /* ---- Visor de inspección (modal) ---- */
 .inspector-overlay {
   position: absolute;
@@ -1103,16 +1115,87 @@ html, body {
 .mesa-ventana.desborda .hud-mas { display: block; visibility: hidden; }
 .mesa-ventana.hay-mas .hud-mas { visibility: visible; }
 .mesa-ventana-cuerpo { touch-action: pan-y; overscroll-behavior: contain; }
-#hud.en-menu::before {
+/* Fondo liso mientras la sala carga o si falta; cuando llega se funde a un velo que la deja ver. */
+#hud.en-menu::before,
+#hud.en-menu::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(120% 100% at 30% 40%, #14333a, #081418 75%);
   pointer-events: none;
+  transition: opacity 1.2s ease;
 }
+#hud.en-menu::before { background: radial-gradient(120% 100% at 30% 40%, #14333a, #081418 75%); }
+/* Oscurece solo donde hay texto: el título arriba, el panel a la derecha y el cartel abajo. */
+#hud.en-menu::after {
+  opacity: 0;
+  background:
+    linear-gradient(to bottom, rgba(5, 11, 14, 0.7), transparent 16%, transparent 84%, rgba(5, 11, 14, 0.6)),
+    linear-gradient(to left, rgba(5, 11, 14, 0.65), transparent 48%);
+}
+.sala-lista #hud.en-menu::before { opacity: 0; }
+.sala-lista #hud.en-menu::after { opacity: 1; }
 /* En las mesas el HUD no se redibuja: conserva la clase del menú y taparía la sala. */
-.modo-mesas #hud.en-menu::before { display: none; }
+.modo-mesas #hud.en-menu::before,
+.modo-mesas #hud.en-menu::after { display: none; }
+
+/* ---- Menú de niveles como pantalla de juego ---- */
+.hud-panel.hud-menu { width: min(420px, 40vw); backdrop-filter: none; background: rgba(9, 19, 25, 0.88); }
+.hud-menu h2 { font-size: 26px; }
+.hud-menu .hud-oplist { gap: 14px; padding: 4px 8px; }
+.hud-menu .hud-opcard {
+  gap: 6px;
+  border-width: 2px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(51, 209, 201, 0.16), rgba(255, 255, 255, 0.03) 60%);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.hud-menu .hud-opcard strong { font-size: 18px; flex: 1; }
+.hud-menu button.hud-opcard:hover,
+.hud-menu button.hud-opcard.mano-encima,
+.hud-menu .hud-opcard-mesa:hover,
+.hud-menu .hud-opcard-mesa:has(.mano-encima) {
+  transform: scale(1.025);
+  border-color: var(--accent);
+  box-shadow: 0 0 22px rgba(51, 209, 201, 0.35);
+}
+.hud-menu .hud-opcard-mesa { cursor: default; }
+.hud-menu .hud-btn.mano-encima { background-color: rgba(51, 209, 201, 0.28); }
+.hud-menu .hud-btn.primary.mano-encima { background-color: var(--accent); filter: brightness(1.2); }
+.hud-menu .hud-marca { font-size: 14px; }
+.hud-dificultad { flex: none; margin-left: auto; letter-spacing: 3px; color: var(--accent-warm) !important; font-size: 14px !important; }
+/* Dianas del menú: 64 px como poco con las manos. */
+#hud.modo-manos.en-menu button,
+#hud.modo-manos.en-menu summary { min-height: 64px; }
+#hud.modo-manos.en-menu summary { display: flex; align-items: center; gap: 6px; }
+#hud.modo-manos.en-menu .hud-credits { padding-top: 0; padding-bottom: 0; }
+
+@media (max-width: 640px) {
+  .hud-panel.hud-menu { width: calc(100vw - 32px); }
+  #hud.en-menu::after {
+    background: linear-gradient(to bottom, rgba(5, 11, 14, 0.7), transparent 14%, transparent 45%, rgba(5, 11, 14, 0.6));
+  }
+}
+@media (max-height: 500px) {
+  .hud-panel.hud-menu { width: min(300px, 44vw); }
+  .hud-menu h2 { font-size: 18px; }
+  .hud-menu .hud-opcard strong { font-size: 15px; }
+  /* Los botones de 64 px tienen que verse sin desplazar: el panel usa todo el alto y la cámara y el
+     cartel se van a la izquierda. */
+  #hud.modo-manos.en-menu .hud-panel { max-height: calc(100dvh - 64px); }
+  .hud-menu h2 { margin-bottom: 2px; }
+  .hud-menu .hud-oplist { padding-top: 0; }
+  .hud-menu .hud-opcard-cab { flex-direction: row; align-items: baseline; flex-wrap: wrap; }
+  .hud-menu .hud-opcard, #hud.modo-manos.en-menu .hud-opcard { padding: 6px 10px; gap: 2px; }
+  #app:has(#hud.en-menu) #webcam.active { left: 8px; right: auto; }
+  #hud.en-menu .gestos-aviso {
+    left: 112px;
+    transform: none;
+    max-width: calc(100vw - min(300px, 44vw) - 152px);
+    white-space: normal;
+  }
+}
+
 .mesa-vista + .mesa-btn:not(.mesa-vista) { margin-top: 8px; }
 .mesa-aviso {
   position: absolute;

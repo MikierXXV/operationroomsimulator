@@ -159,8 +159,11 @@ export class Hud {
       `${clase}${estaArmado ? ' armado' : ''}`,
       estaArmado ? textoArmado : texto,
     ) as HTMLButtonElement;
+    btn.dataset.clave = texto;
+    btn.dataset.riesgo = '';
     btn.onclick = () => {
-      if (this.mode !== 'hands' || estaArmado) {
+      // Mantener la mano el doble de tiempo ya es deliberado; el pellizco, que se escapa, confirma.
+      if (this.mode !== 'hands' || estaArmado || btn.dataset.mantenido) {
         this.desarmar();
         accion();
         return;
@@ -250,11 +253,11 @@ export class Hud {
       texto = '🤏 Pellizca otra vez para confirmar';
       clase += ' urgente';
     } else if (fase === 'result') {
-      texto = '🤏 Pellizca una opción para elegirla';
+      texto = '☝ Apunta y mantén una opción · 🤏 o pellizca';
     } else if (fase === 'preparing') {
-      texto = '🤏 «He terminado»: pellizca dos veces · ✌ Desplaza';
+      texto = '☝ Apunta y mantén · «He terminado» tarda un poco más · ✌ Desplaza';
     } else {
-      texto = '🤏 Pellizca un nivel · ✌ Dos dedos para desplazar · ✋ Abre y cierra la mano para el historial';
+      texto = '☝ Apunta y mantén para elegir · ✌ Dos dedos desplaza · ✋ Historial';
     }
 
     const aviso = el('div', clase);
@@ -315,6 +318,8 @@ export class Hud {
 
     const toggle = el('button', 'hud-toggle') as HTMLButtonElement;
     toggle.textContent = this.mode === 'hands' ? 'Usar ratón' : 'Usar manos';
+    // Quedarse sin manos por apoyar el puntero un momento sería una trampa.
+    toggle.dataset.riesgo = '';
     toggle.onclick = () => {
       const next = this.mode === 'hands' ? 'mouse' : 'hands';
       this.cb.onToggleInput(next);
@@ -369,6 +374,7 @@ export class Hud {
       cabecera.append(
         el('span', 'hud-nivel', `Nivel ${op.level ?? i + 1}`),
         el('strong', '', op.name),
+        dificultad(op.level ?? i + 1),
       );
       card.appendChild(cabecera);
       card.appendChild(
@@ -403,7 +409,7 @@ export class Hud {
     const bloque = el('div', 'hud-nivel-bloque');
     const card = el('div', `hud-opcard hud-opcard-mesa ${m.mejor?.aprobado ? 'superado' : ''}`);
     const cabecera = el('div', 'hud-opcard-cab');
-    cabecera.append(el('span', 'hud-nivel', `Nivel ${m.nivel}`), el('strong', '', m.nombre));
+    cabecera.append(el('span', 'hud-nivel', `Nivel ${m.nivel}`), el('strong', '', m.nombre), dificultad(m.nivel));
     card.append(cabecera, el('span', '', `${m.especialidad} · Prepara las dos mesas`));
 
     const marca = el('span', 'hud-marca');
@@ -653,11 +659,13 @@ export class Hud {
     if (r.passed) {
       const repetir = el('button', 'hud-btn', 'Repetir nivel') as HTMLButtonElement;
       repetir.onclick = () => this.cb.onReset();
+      repetir.dataset.riesgo = '';
       actions.appendChild(repetir);
     }
 
     const menu = el('button', 'hud-btn', 'Menú de niveles') as HTMLButtonElement;
     menu.onclick = () => this.cb.onSelectOperation('');
+    menu.dataset.riesgo = '';
     actions.appendChild(menu);
     enCuerpo(panel);
     panel.appendChild(actions);
@@ -672,6 +680,14 @@ export class Hud {
     }
     return list;
   }
+}
+
+/** El número de nivel como marcas de dificultad. */
+function dificultad(nivel: number): HTMLElement {
+  const n = Math.max(1, Math.min(3, nivel));
+  const marcas = el('span', 'hud-dificultad', '●'.repeat(n) + '○'.repeat(3 - n));
+  marcas.title = `Dificultad ${n} de 3`;
+  return marcas;
 }
 
 /**

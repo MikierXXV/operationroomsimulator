@@ -12,6 +12,7 @@ import { OrientationGate } from './ui/OrientationGate';
 import type { EngineState, InputStatus, Pointer } from './types/contracts';
 import type { Imprevisto } from './engine/mesa/tipos';
 import { ProgresoMesa } from './engine/ProgresoMesa';
+import { menuDeOperaciones } from './engine/mesa/menu';
 import { formatoTiempo, PartidaMesa } from './ui/mesa/PartidaMesa';
 import { nombreInsignia } from './ui/mesa/pantallas';
 
@@ -61,8 +62,6 @@ const inspector = new InstrumentInspector(appRoot, () => {
   if (ultimoInspeccionado) scene.pulseInstrument(ultimoInspeccionado);
 });
 
-/** La operación que se prepara en las dos mesas. */
-const OPERACION_MESA = 'skin-suture';
 const progresoMesa = new ProgresoMesa();
 const partida = new PartidaMesa({
   raiz: appRoot,
@@ -77,9 +76,16 @@ const partida = new PartidaMesa({
     scene.setNombres(hud.nombresVisibles);
     hud.render(engine.getState());
   },
-  siguiente: () => {
-    const op = engine.getNextOperation(OPERACION_MESA);
-    return op ? { texto: `Nivel ${op.level ?? ''} · ${op.name} →`, ir: () => engine.selectOperation(op.id) } : null;
+  siguiente: (id): { texto: string; ir: () => void } | null => {
+    const lista = menuDeOperaciones(engine.getOperations(), Object.values(partida.datos.operaciones));
+    const op = lista[lista.findIndex((e) => e.id === id) + 1];
+    if (!op) return null;
+    const mesa = partida.datos.operaciones[op.id];
+    const nombre = mesa?.nombre ?? engine.getOperations().find((o) => o.id === op.id)?.name ?? '';
+    return {
+      texto: `Nivel ${op.nivel} · ${nombre} →`,
+      ir: () => (mesa ? partida.empezar(op.id, 'aprender') : engine.selectOperation(op.id)),
+    };
   },
 });
 
@@ -123,29 +129,29 @@ hud.setOperations(engine.getOperations());
 const { datos } = partida;
 const todos = Object.values(datos.instrumentos);
 hud.setCredits(todos);
-const operacionMesa = datos.operaciones[OPERACION_MESA];
-hud.setMesa(
-  () => {
-    const p = progresoMesa.get(OPERACION_MESA);
+hud.setMesas(
+  Object.values(datos.operaciones).map((operacion) => () => {
+    const { id } = operacion;
+    const p = progresoMesa.get(id);
     return {
-      id: OPERACION_MESA,
-      nombre: operacionMesa.nombre,
-      nivel: operacionMesa.nivel,
-      especialidad: operacionMesa.especialidad,
+      id,
+      nombre: operacion.nombre,
+      nivel: operacion.nivel,
+      especialidad: operacion.especialidad,
       aprendida: p?.aprendida ?? false,
       mejor: p?.mejor ?? null,
       ultimos: (p?.ultimos ?? []).map((u) => ({ ...u, tiempo: formatoTiempo(u.elapsedMs) })),
       insignias: (p?.insignias ?? []).map(nombreInsignia),
       // La marca de la versión anterior se enseña aparte: no es un examen de las dos mesas.
-      antigua: progress.get(OPERACION_MESA)?.bestScore ?? null,
+      antigua: progress.get(id)?.bestScore ?? null,
       perfiles: Object.values(datos.perfiles),
-      perfil: operacionMesa.perfil,
+      perfil: operacion.perfil,
       sinBromas: progresoMesa.sinBromas,
-      onModo: (modo, perfil) => partida.empezar(OPERACION_MESA, modo, { perfil }),
-      onAcerca: () => partida.acercaDe(operacionMesa),
+      onModo: (modo, perfil) => partida.empezar(id, modo, { perfil }),
+      onAcerca: () => partida.acercaDe(operacion),
       onSinBromas: (valor) => progresoMesa.setSinBromas(valor),
     };
-  },
+  }),
   todos.filter((i) => i.glb?.includes('/propios/')).map((i) => i.name),
 );
 // El decorado solo se acredita si de verdad se ha cargado: si el `.glb` falta y se juega con la sala
@@ -426,12 +432,12 @@ if (import.meta.env.DEV) {
   };
 
   // Atajo de desarrollo a las dos mesas, para repetir una partida concreta:
-  // `?mesa=aprender|examen[&semilla=][&imprevisto=]`.
+  // `?mesa=aprender|examen[&op=][&semilla=][&imprevisto=]`.
   Object.assign((window as unknown as Record<string, object>).__sim, { partida, progresoMesa });
   const consulta = new URLSearchParams(location.search);
   const modo = consulta.get('mesa');
   if (modo === 'aprender' || modo === 'examen') {
-    partida.empezar(OPERACION_MESA, modo, {
+    partida.empezar(consulta.get('op') ?? 'skin-suture', modo, {
       semilla: consulta.has('semilla') ? Number(consulta.get('semilla')) : undefined,
       imprevisto: (consulta.get('imprevisto') as Imprevisto | null) ?? undefined,
     });

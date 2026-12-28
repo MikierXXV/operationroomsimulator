@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desplazamientoARestaurar, quedaPorVer } from './hudScroll';
+import { desplazamientoARestaurar, quedaPorVer, recorteSinPartir } from './hudScroll';
 
 /*
  * El HUD se rehace entero en cada cambio de estado, así que sin esto la lista de la bandeja vuelve al
@@ -49,5 +49,13 @@ describe('Ventanas · aviso de «Más abajo»', () => {
     expect(quedaPorVer(0, 200, 520)).toBe(true);
     expect(quedaPorVer(320, 200, 520)).toBe(false);
     expect(quedaPorVer(0, 300, 302)).toBe(false);
+  });
+});
+
+describe('recorteSinPartir', () => {
+  it('sube el borde hasta el principio de la línea que iba a partir', () => {
+    const lineas = [{ top: 0, bottom: 16 }, { top: 20, bottom: 36 }];
+    expect(recorteSinPartir(28, lineas)).toBe(8);
+    expect(recorteSinPartir(40, lineas)).toBe(0);
   });
 });

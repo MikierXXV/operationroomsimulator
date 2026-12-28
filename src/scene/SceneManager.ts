@@ -842,9 +842,11 @@ export class SceneManager implements ISceneApi {
       this.vista === 'ambas'
         ? this.mesas.letreros(['auxiliar', 'mayo'], window.innerWidth < 1000)
         : this.mesas.letreros([this.vista]);
+    // En el móvil la mesa llega hasta la barra: los letreros del fondo bajan lo justo para no meterse debajo.
+    const techo = window.innerHeight <= 500 ? 58 : 0;
     const firma = lista.map((l) => {
       const p = this.enPantalla(l.punto);
-      return `${l.clase}|${l.texto}|${p.x}|${p.y}`;
+      return `${l.clase}|${l.texto}|${p.x}|${Math.max(techo, p.y)}`;
     });
     if (this.capaLetreros.dataset.firma === firma.join(';')) return;
     this.capaLetreros.dataset.firma = firma.join(';');
@@ -1438,8 +1440,17 @@ export class SceneManager implements ISceneApi {
       pieza,
       { w: nodo.offsetWidth, h: nodo.offsetHeight },
       // La lupa también estorba: el nombre no puede quedar debajo.
-      [...this.cajasLetreros(), ...(this.lupa && !this.lupa.marco.hidden ? [this.lupa.marco.getBoundingClientRect()] : [])]
-        .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom })),
+      [
+        ...[...this.cajasLetreros(), ...(this.lupa && !this.lupa.marco.hidden ? [this.lupa.marco.getBoundingClientRect()] : [])]
+          .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom })),
+        // Las piezas vecinas tampoco se tapan.
+        ...(this.mesas?.rotulables() ?? []).map((r) => {
+          const q = r.esquinas.map((e) => this.enPantalla(e));
+          const xs = q.map((n) => n.x);
+          const ys = q.map((n) => n.y);
+          return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+        }),
+      ],
       { x0: 4, y0: m.arriba - 4, x1: w - m.der, y1: h - m.abajo },
     );
     nodo.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
@@ -1603,7 +1614,20 @@ export class SceneManager implements ISceneApi {
         });
     const nombreDe = (id: string): string =>
       enMesas?.find((r) => r.id === id)?.nombre ?? this.instrumentNames.get(id) ?? id;
-    const firma = `${w}x${h}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join(';')}`;
+    // Lo que ya está puesto encima de la escena: un rótulo tampoco puede quedar debajo ni taparlo.
+    const fijos = this.mesas
+      ? [
+          ...this.cajasLetreros(),
+          ...[
+            this.etiquetaPedida,
+            this.lupa?.marco,
+            ...document.querySelectorAll<HTMLElement>('#webcam.active, .mesa-barra, .mesa-botones, .mesa-voz, .hud-toggle'),
+          ]
+            .filter((n): n is HTMLElement => !!n && !n.hidden && n.getClientRects().length > 0)
+            .map((n) => n.getBoundingClientRect()),
+        ]
+      : [];
+    const firma = `${w}x${h}|${this.filaInferior}|${fijos.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`).join(';')}|${this.hoveredId}|${piezas.map((p) => `${p.id}:${p.a.x},${p.a.y},${p.b.x},${p.b.y}`).join(';')}`;
     if (firma === this.firmaRotulos) return;
     this.firmaRotulos = firma;
 
@@ -1628,9 +1652,18 @@ export class SceneManager implements ISceneApi {
     const m = this.mesas
       ? reservasMesa(w, h, this.manos, this.filaInferior)
       : reservasHud(w, h, this.manos, panelAbajo);
-    // Cada pieza, troceada a lo largo en cajitas que ningún rótulo puede tapar.
+    // En las mesas, la huella entera de cada pieza (también la pedida, que no lleva rótulo aquí); en la
+    // bandeja de siempre, la pieza troceada a lo largo.
     const TROZOS = 6;
-    const obstaculos = piezas.flatMap((p) =>
+    const pedida = this.mesas?.pedidaVisible();
+    const huellas = [...(enMesas ?? []), ...(pedida ? [pedida] : [])].map((r) => {
+      const q = r.esquinas.map((e) => this.enPantalla(e));
+      const x0 = Math.min(...q.map((n) => n.x));
+      const x1 = Math.max(...q.map((n) => n.x));
+      const y0 = Math.min(...q.map((n) => n.y));
+      return { x: (x0 + x1) / 2, y: y0, w: x1 - x0, h: Math.max(...q.map((n) => n.y)) - y0 };
+    });
+    const obstaculos = this.mesas ? huellas : piezas.flatMap((p) =>
       Array.from({ length: TROZOS }, (_, i) => {
         const t = (i + 0.5) / TROZOS;
         return {
@@ -1644,12 +1677,11 @@ export class SceneManager implements ISceneApi {
     const sitios = separarRotulos(
       cajas,
       // Los rótulos pueden subir hasta rozar la barra: la fila del fondo no tiene otro sitio.
-      { minX: 4, maxX: w - m.der, minZ: m.arriba - 6, maxZ: h - 4 },
-      // Los letreros («Por colocar», las zonas) tampoco se tapan.
-      [
-        ...obstaculos,
-        ...(this.mesas ? this.cajasLetreros() : []).map((r) => ({ x: r.left + r.width / 2, y: r.top, w: r.width, h: r.height })),
-      ],
+      // En las mesas, por abajo manda la franja de la pizarra.
+      { minX: 4, maxX: w - m.der, minZ: m.arriba - 6, maxZ: h - (this.mesas ? m.abajo : 4) },
+      obstaculos,
+      // Los letreros («Por colocar», las zonas), el nombre de la pedida, la lupa y la cámara.
+      fijos.map((r) => ({ x: r.left + r.width / 2, y: r.top, w: r.width, h: r.height })),
     );
 
     if (!this.guias) {

@@ -254,8 +254,9 @@ export function reservasMesa(w: number, h: number, manos: boolean, filaInferior:
     // Con las manos, la webcam vive abajo a la izquierda.
     izq: manos ? 112 : Math.max(6, Math.round(0.008 * w)),
     der: columnaBotones(h) + 4,
-    arriba: manos && h > 500 ? 68 : 56,
-    abajo: Math.max(filaInferior, manos ? 56 : 8),
+    // Móvil tumbado: hasta rozar la barra y la pizarra, para que las piezas midan lo que se pide.
+    arriba: h <= 500 ? 47 : manos ? 68 : 56,
+    abajo: Math.max(h <= 500 ? filaInferior - 4 : filaInferior, manos ? 56 : 8),
   };
 }
 

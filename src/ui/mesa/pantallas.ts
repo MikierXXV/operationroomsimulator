@@ -4,7 +4,7 @@
  */
 import type { Insignia } from '../../engine/ProgresoMesa';
 import type { ErrorMesa, Resultado } from '../../engine/mesa/tipos';
-import { quedaPorVer } from '../hudScroll';
+import { ajustarCorte, quedaPorVer } from '../hudScroll';
 import { citaFuentes, describirError, type Contexto } from './guia';
 
 export interface BotonVentana {
@@ -65,7 +65,9 @@ export function ventana(raiz: HTMLElement, titulo: string, cuerpo: HTMLElement[]
   const marcar = (): void => {
     // Primero sin hueco para el aviso, para saber si de verdad no cabe todo.
     caja.classList.remove('desborda');
+    texto.style.marginBottom = '';
     caja.classList.toggle('desborda', quedaPorVer(0, texto.clientHeight, texto.scrollHeight));
+    if (caja.classList.contains('desborda')) ajustarCorte(texto);
     caja.classList.toggle('hay-mas', quedaPorVer(texto.scrollTop, texto.clientHeight, texto.scrollHeight));
   };
   texto.addEventListener(
@@ -79,6 +81,7 @@ export function ventana(raiz: HTMLElement, titulo: string, cuerpo: HTMLElement[]
   };
   window.addEventListener('resize', alCambiarTamano, { passive: true });
   marcar();
+  window.setTimeout(() => velo.isConnected && texto.scrollTop === 0 && marcar(), 400);
   return velo;
 }
 

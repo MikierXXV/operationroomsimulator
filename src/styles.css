@@ -92,7 +92,16 @@ html, body {
 }
 .hud-title { font-weight: 700; letter-spacing: 0.3px; }
 .hud-topbar-right { display: flex; align-items: center; gap: 12px; }
-.hud-status { font-size: 13px; color: var(--text-dim); }
+.hud-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgb(6, 20, 24);
+  border: 1px solid var(--panel-border);
+}
+.hud-status:empty { display: none; }
 .hud-toggle {
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -327,8 +336,8 @@ html, body {
    En su propia línea, bajo lo que se desplaza. Conserva el hueco al llegar al final para que nada
    salte. */
 .hud-mas { display: none; flex: none; font-size: 12px; line-height: 16px; text-align: center; color: var(--accent); }
-.hud-panel.desborda .hud-mas { display: block; visibility: hidden; }
-.hud-panel.hay-mas .hud-mas { visibility: visible; }
+.hud-panel.desborda .hud-mas, .hud-modal.desborda .hud-mas { display: block; visibility: hidden; }
+.hud-panel.hay-mas .hud-mas, .hud-modal.hay-mas .hud-mas { visibility: visible; }
 
 /* ---- Nombres de las piezas ---- */
 .rotulos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
@@ -417,7 +426,9 @@ html, body {
 .hud-modal {
   width: min(460px, 88vw);
   max-height: 88dvh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: 18px;
@@ -429,6 +440,16 @@ html, body {
 .hud-modal .hud-score { margin: 6px 0 2px; }
 .hud-modal .hud-sub { text-align: left; }
 .hud-modal .hud-idlist { justify-content: flex-start; }
+.hud-modal > .hud-actions { flex: none; margin-top: 10px; }
+/* Móvil tumbado: los botones en dos columnas, para que se vean todos sin desplazar. */
+@media (max-height: 500px) {
+  .hud-modal { max-height: 96dvh; padding: 10px 16px; }
+  .hud-modal .hud-score { font-size: 36px; margin: 0; }
+  .hud-modal p { margin: 4px 0; }
+  .hud-modal .hud-meta { margin: 4px 0; }
+  .hud-modal > .hud-actions { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+  .hud-modal > .hud-actions .hud-btn { flex: 1 1 40%; width: auto; min-height: 44px; padding: 4px 8px; }
+}
 .hud-meta { display: flex; justify-content: center; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
 /* En columna: son decisiones distintas («corregir» frente a «seguir»), y en fila con dos o tres
    botones el texto queda partido y se pulsa mal, sobre todo apuntando con la mano. */

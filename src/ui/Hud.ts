@@ -6,7 +6,8 @@ import type {
   Instrument,
   Operation,
 } from '../types/contracts';
-import { desplazamientoARestaurar, type DesplazamientoGuardado } from './hudScroll';
+import { ajustarCorte, desplazamientoARestaurar, type DesplazamientoGuardado } from './hudScroll';
+import { menuDeOperaciones } from '../engine/mesa/menu';
 
 const STATUS_LABEL: Record<InputStatus, string> = {
   idle: 'Iniciando…',
@@ -55,8 +56,9 @@ export class Hud {
   private operations: Operation[] = [];
   private credited: Instrument[] = [];
   private propios: string[] = [];
-  private mesa: (() => TarjetaMesa) | null = null;
-  private perfilElegido: string | null = null;
+  private mesas: (() => TarjetaMesa)[] = [];
+  /** Hospital elegido en cada tarjeta. */
+  private perfilElegido = new Map<string, string>();
   /** Atribución del decorado (el quirófano), separada de la del instrumental. */
   private sceneCredit: { nombre: string; author: string; license: string; url: string } | null = null;
   /** Nodo del cronómetro vivo; se refresca solo su texto, no el panel. */
@@ -86,9 +88,9 @@ export class Hud {
     this.operations = operations;
   }
 
-  /** La operación que se juega en las dos mesas sustituye en el menú a la antigua del mismo id. */
-  setMesa(tarjeta: () => TarjetaMesa, modelosPropios: string[]): void {
-    this.mesa = tarjeta;
+  /** Las operaciones de las dos mesas; la que tiene el id de una antigua la sustituye en el menú. */
+  setMesas(tarjetas: (() => TarjetaMesa)[], modelosPropios: string[]): void {
+    this.mesas = tarjetas;
     this.propios = modelosPropios;
   }
 
@@ -345,12 +347,14 @@ export class Hud {
     panel.appendChild(el('p', 'hud-dim', 'Prepara la mesa con los instrumentos correctos.'));
 
     const list = el('div', 'hud-oplist');
-    const mesa = this.mesa?.();
-    this.operations.forEach((op, i) => {
-      if (mesa && op.id === mesa.id) {
+    const mesas = new Map(this.mesas.map((t) => t()).map((m) => [m.id, m]));
+    menuDeOperaciones(this.operations, [...mesas.values()]).forEach((entrada, i) => {
+      const mesa = mesas.get(entrada.id);
+      if (mesa) {
         list.appendChild(this.tarjetaMesa(mesa));
         return;
       }
+      const op = this.operations.find((o) => o.id === entrada.id)!;
       const piezas = new Set([
         ...op.required,
         ...(op.optional ?? []),
@@ -414,13 +418,14 @@ export class Hud {
       card.appendChild(el('span', 'hud-marca', m.insignias.map((i) => `🏅 ${i}`).join(' · ')));
     }
 
-    let perfil = this.perfilElegido ?? m.perfil;
+    let perfil = this.perfilElegido.get(m.id) ?? m.perfil;
     if (m.perfiles.length > 1) {
       const fila = el('label', 'hud-dim', 'Hospital: ');
       const select = document.createElement('select');
       for (const p of m.perfiles) select.add(new Option(p.nombre, p.id, false, p.id === perfil));
       select.onchange = () => {
-        perfil = this.perfilElegido = select.value;
+        perfil = select.value;
+        this.perfilElegido.set(m.id, perfil);
       };
       fila.appendChild(select);
       card.appendChild(fila);
@@ -652,6 +657,7 @@ export class Hud {
     const menu = el('button', 'hud-btn', 'Menú de niveles') as HTMLButtonElement;
     menu.onclick = () => this.cb.onSelectOperation('');
     actions.appendChild(menu);
+    enCuerpo(panel);
     panel.appendChild(actions);
 
     return overlay;
@@ -701,8 +707,10 @@ function avisarSiHayMas(cuerpo: HTMLElement): void {
   const marcar = (): void => {
     // Primero sin hueco para el aviso, para saber si de verdad no cabe todo.
     panel.classList.remove('desborda');
+    cuerpo.style.marginBottom = '';
     const desborda = cuerpo.scrollHeight - cuerpo.clientHeight > 4;
     panel.classList.toggle('desborda', desborda);
+    if (desborda) ajustarCorte(cuerpo);
     panel.classList.toggle('hay-mas', desborda && cuerpo.scrollHeight - cuerpo.clientHeight - cuerpo.scrollTop > 4);
   };
   cuerpo.addEventListener(
@@ -714,6 +722,8 @@ function avisarSiHayMas(cuerpo: HTMLElement): void {
   cuerpo.addEventListener('toggle', marcar, true);
   window.addEventListener('resize', () => cuerpo.isConnected && marcar(), { passive: true });
   marcar();
+  // Otra vez al acabar la animación de entrada: durante ella las medidas salen escaladas.
+  window.setTimeout(() => cuerpo.isConnected && cuerpo.scrollTop === 0 && marcar(), 400);
 }
 
 function chip(text: string): HTMLElement {

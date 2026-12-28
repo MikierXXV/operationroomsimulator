@@ -84,6 +84,8 @@ export interface Rotulable {
   centro: THREE.Vector3;
   a: THREE.Vector3;
   b: THREE.Vector3;
+  /** Las cuatro esquinas de su huella: lo que ningún rótulo debe tapar. */
+  esquinas: THREE.Vector3[];
 }
 
 export interface Letrero {
@@ -213,10 +215,7 @@ export class EscenaMesas {
     const p = this.pedida ? this.piezas.get(this.pedida) : undefined;
     if (!p || !this.visible(p)) return null;
     const c = p.grupos.get(p.ids[0])!.position;
-    const esquinas = [-1, 1].flatMap((sx) =>
-      [-1, 1].map((sz) => new THREE.Vector3(c.x + (sx * p.w) / 2, c.y, c.z + (sz * p.d) / 2)),
-    );
-    return { id: p.ids[0], nombre: this.nombreDe(p), esquinas };
+    return { id: p.ids[0], nombre: this.nombreDe(p), esquinas: esquinasDe(c, p.w, p.d) };
   }
 
   /** La pieza que se está tocando o se acaba de tocar, para verla ampliada. En examen, sin nombre. */
@@ -664,6 +663,7 @@ export class EscenaMesas {
         centro: c.clone(),
         a: new THREE.Vector3(c.x - ax, c.y, c.z - az),
         b: new THREE.Vector3(c.x + ax, c.y, c.z + az),
+        esquinas: esquinasDe(c, p.w, p.d),
       };
     });
   }
@@ -705,6 +705,9 @@ export class EscenaMesas {
     });
   }
 }
+
+const esquinasDe = (c: THREE.Vector3, w: number, d: number): THREE.Vector3[] =>
+  [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(c.x + (sx * w) / 2, c.y, c.z + (sz * d) / 2)));
 
 /** Marco grueso ámbar con relleno tenue: las líneas de WebGL miden 1 px y en un móvil no se ven. */
 function crearMarcaPedida(): THREE.Group {

@@ -30,7 +30,8 @@ export interface EntornoPartida {
   /** Se ha vuelto al menú. */
   alSalir: () => void;
   /** «Siguiente nivel»; `null` si no lo hay. */
-  siguiente: () => { texto: string; ir: () => void } | null;
+  /** Lo que viene en el menú detrás de la operación `id`. */
+  siguiente: (id: string) => { texto: string; ir: () => void } | null;
 }
 
 const VISTAS: [IdVista, string][] = [
@@ -340,7 +341,7 @@ export class PartidaMesa {
     const id = c.operacion.id;
     window.clearInterval(this.relojId);
     this.total = null;
-    const siguiente = this.entorno.siguiente();
+    const siguiente = this.entorno.siguiente(id);
     const comunes: BotonVentana[] = [
       ...(siguiente ? [{ texto: siguiente.texto, accion: () => { this.salir(); siguiente.ir(); } }] : []),
       { texto: 'Menú de niveles', accion: () => this.salir() },

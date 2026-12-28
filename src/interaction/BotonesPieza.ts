@@ -45,6 +45,8 @@ export class BotonesPieza {
   }
 
   private tecla = (e: KeyboardEvent): void => {
+    // Con la ficha abierta, la pieza de detrás no se toca.
+    if (document.querySelector('.inspector-overlay.open')) return;
     if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.repeat) this.cb.onGirar();
   };
 

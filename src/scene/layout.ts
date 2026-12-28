@@ -606,7 +606,12 @@ function atraviesa(s: Segmento, c: Rotulo): boolean {
  * la suya y se castiga quedar más cerca de otra o cruzar guías. El ancla de cada pieza es
  * (`x`, `y - BAJO_ANCLA`).
  */
-export function separarRotulos(rotulos: Rotulo[], limite: Rect, obstaculos: Rotulo[] = []): Punto[] {
+export function separarRotulos(
+  rotulos: Rotulo[],
+  limite: Rect,
+  obstaculos: Rotulo[] = [],
+  fijos: Rotulo[] = [],
+): Punto[] {
   const anclas = rotulos.map((r) => ({ x: r.x, y: r.y - BAJO_ANCLA }));
   const puestos: (Rotulo | null)[] = rotulos.map(() => null);
   const guias: (Segmento | null)[] = rotulos.map(() => null);
@@ -620,38 +625,55 @@ export function separarRotulos(rotulos: Rotulo[], limite: Rect, obstaculos: Rotu
     const encima = r.y - 2 * BAJO_ANCLA - r.h;
     let mejor: Rotulo | null = null;
     let coste = Infinity;
+    /** Prueba un sitio. `tapando` admite pisar piezas, pagándolo: solo cuando no queda otro. */
+    const probar = (px: number, py: number, tapando: boolean): void => {
+      const x = Math.min(limite.maxX - r.w / 2, Math.max(limite.minX + r.w / 2, px));
+      const y = Math.min(limite.maxZ - r.h, Math.max(limite.minZ, py));
+      const lado = (x - r.x) * 1.5;
+      let c = Math.min(Math.hypot(lado, y - r.y), Math.hypot(lado, y - encima));
+      if (c >= coste) return;
+      const caja = { x, y, w: r.w, h: r.h };
+      // Con aire alrededor: rozarse también se lee como pisarse.
+      const pisa = (p: Rotulo | null): boolean =>
+        p !== null && Math.abs(p.x - x) < (p.w + r.w) / 2 + 4 && y < p.y + p.h + 3 && p.y < y + r.h + 3;
+      if (puestos.some(pisa) || fijos.some(pisa)) return;
+      if (tapando) {
+        for (const p of obstaculos) {
+          const ancho = Math.min(p.x + p.w / 2, x + r.w / 2) - Math.max(p.x - p.w / 2, x - r.w / 2);
+          const alto = Math.min(p.y + p.h, y + r.h) - Math.max(p.y, y);
+          if (ancho > 0 && alto > 0) c += 500 + ancho * alto;
+        }
+      } else if (obstaculos.some(pisa)) return;
+      const guia = guiaDeRotulo(caja, anclas[i]);
+      const propia = distancia(guia);
+      for (let j = 0; j < rotulos.length && c < coste; j++) {
+        if (j === i) continue;
+        if (distancia(guiaDeRotulo(caja, anclas[j])) < propia + 4) c += 30;
+        const otra = guias[j];
+        // Una guía que roza otra pieza se lee como si fuera la suya, o se funde con la de ella.
+        if (propia > 7 && distanciaASegmento(anclas[j], guia) < 9) c += 150;
+        if (otra && seCruzan(guia, otra)) c += 200;
+        if (otra && atraviesa(otra, caja)) c += 200;
+        if (puestos[j] && atraviesa(guia, puestos[j]!)) c += 200;
+      }
+      if (c < coste) {
+        mejor = caja;
+        coste = c;
+      }
+    };
     for (let dy = -16; dy <= 16; dy++) {
-      for (let dx = -16; dx <= 16; dx++) {
-        const x = Math.min(limite.maxX - r.w / 2, Math.max(limite.minX + r.w / 2, r.x + (dx * r.w) / 8));
-        const y = Math.min(limite.maxZ - r.h, Math.max(limite.minZ, r.y + (dy * r.h) / 3));
-        const lado = (x - r.x) * 1.5;
-        let c = Math.min(Math.hypot(lado, y - r.y), Math.hypot(lado, y - encima));
-        if (c >= coste) continue;
-        const caja = { x, y, w: r.w, h: r.h };
-        const pisa = (p: Rotulo | null): boolean =>
-          p !== null && Math.abs(p.x - x) < (p.w + r.w) / 2 + 2 && y < p.y + p.h + 1 && p.y < y + r.h + 1;
-        if (puestos.some(pisa) || obstaculos.some(pisa)) continue;
-        const guia = guiaDeRotulo(caja, anclas[i]);
-        const propia = distancia(guia);
-        for (let j = 0; j < rotulos.length && c < coste; j++) {
-          if (j === i) continue;
-          if (distancia(guiaDeRotulo(caja, anclas[j])) < propia + 4) c += 30;
-          const otra = guias[j];
-          // Una guía que roza otra pieza se lee como si fuera la suya, o se funde con la de ella.
-          if (propia > 7 && distanciaASegmento(anclas[j], guia) < 9) c += 150;
-          if (otra && seCruzan(guia, otra)) c += 200;
-          if (otra && atraviesa(otra, caja)) c += 200;
-          if (puestos[j] && atraviesa(guia, puestos[j]!)) c += 200;
-        }
-        if (c < coste) {
-          mejor = caja;
-          coste = c;
-        }
+      for (let dx = -16; dx <= 16; dx++) probar(r.x + (dx * r.w) / 8, r.y + (dy * r.h) / 3, false);
+    }
+    // Sin hueco cerca: se busca en toda la pantalla y, en último caso, se admite tapar algo de pieza.
+    for (const tapando of [false, true]) {
+      if (mejor) break;
+      for (let y = limite.minZ; y <= limite.maxZ - r.h + 5; y += 6) {
+        for (let x = limite.minX + r.w / 2; x <= limite.maxX - r.w / 2 + 7; x += 8) probar(x, y, tapando);
       }
     }
     puestos[i] = mejor ?? r;
     guias[i] = guiaDeRotulo(puestos[i]!, anclas[i]);
-    castigos[i] = mejor ? coste : 1000;
+    castigos[i] = mejor ? coste : 100000;
   };
 
   // El reparto es voraz y depende de por dónde se empiece: se prueban varios órdenes y gana el más

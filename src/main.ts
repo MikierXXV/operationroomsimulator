@@ -230,6 +230,13 @@ canvas.addEventListener('click', (e) => {
   if (id) openInspector(id);
 });
 
+// Fuera del HUD: tiene que verse también con las mesas puestas y en pantallas bajas.
+const avisoCamara = document.getElementById('aviso-camara')!;
+const AVISOS_CAMARA: Partial<Record<InputStatus, string>> = {
+  'camera-dark': 'La cámara da imagen negra: mira la tapa o si la usa otro programa.',
+  'hands-failing': 'La detección de manos falla: recarga la página o usa el ratón.',
+};
+
 const input = new InputManager(video, canvas, {
   onPointers: (pointers: Pointer[]) => {
     latestPointers = pointers;
@@ -237,17 +244,19 @@ const input = new InputManager(video, canvas, {
   onStatusChange: (status) => {
     hud.setStatus(status);
     aplicarModo(modoDe(status));
+    avisoCamara.textContent = AVISOS_CAMARA[status] ?? '';
   },
 });
 
 /**
  * Modo de juego que corresponde a un estado de la entrada.
  *
- * `camera-active` es el ÚNICO estado en que de verdad se juega con las manos; todos los demás
+ * Con la cámara en marcha se juega con las manos, también mientras avisa de imagen negra o de fallos:
+ * suelen pasarse solos y no hay que mover la maqueta por ello (el ratón sigue respondiendo). Los demás
  * —denegada, sin cámara, modo ratón, o arrancando— dejan al ratón al mando.
  */
 function modoDe(status: InputStatus): 'hands' | 'mouse' {
-  return status === 'camera-active' ? 'hands' : 'mouse';
+  return status === 'camera-active' || status === 'camera-dark' || status === 'hands-failing' ? 'hands' : 'mouse';
 }
 
 /**
@@ -263,6 +272,16 @@ function aplicarModo(mode: 'hands' | 'mouse'): void {
   scene.setModoManos(mode === 'hands');
   // Con el ratón, el cursor de mano tiene que desaparecer; si no, se queda clavado en pantalla.
   if (mode === 'mouse') handUi.reposo();
+}
+
+// Comprobación para cuando «las manos no van»: abrir con `?diag` y mandar una foto de la pantalla.
+if (new URLSearchParams(location.search).has('diag')) {
+  const caja = document.createElement('pre');
+  caja.id = 'diag';
+  appRoot.appendChild(caja);
+  setInterval(() => {
+    caja.textContent = input.diagnostico();
+  }, 500);
 }
 
 // --- Reacción al estado del motor ----------------------------------------

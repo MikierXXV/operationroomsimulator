@@ -68,6 +68,46 @@ html, body {
   z-index: 5;
 }
 #webcam.active { opacity: 0.9; }
+/* El fondo del menú (`#hud.en-menu::before`) cubre toda la pantalla desde dentro del HUD (z-index 10):
+   sin subirla por encima, la cámara está encendida pero no se ve. */
+#app:has(#hud.en-menu) #webcam { z-index: 11; }
+
+#aviso-camara {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #1c1405;
+  border: 1px solid var(--accent-warm);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  z-index: 30;
+}
+#aviso-camara:empty { display: none; }
+
+/* Solo con `?diag`: letra grande, para que se lea en una foto. */
+#diag {
+  position: absolute;
+  top: 110px;
+  left: 16px;
+  max-width: min(640px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  font-size: 18px;
+  background: #000;
+  color: #fff;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 40;
+}
 
 #hud {
   position: absolute;

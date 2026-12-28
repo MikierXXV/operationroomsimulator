@@ -23,12 +23,24 @@ export class InputManager implements IInputManager {
   private handPointers: Pointer[] = [];
   private mousePointer: Pointer | null = null;
 
+  private errorCamara = '';
+
   constructor(video: HTMLVideoElement, target: HTMLElement, events: InputManagerEvents) {
     this.events = events;
-    this.handTracker = new HandTracker(video, (p) => {
-      this.handPointers = p;
-      this.publish();
-    });
+    this.handTracker = new HandTracker(
+      video,
+      (p) => {
+        this.handPointers = p;
+        this.publish();
+      },
+      (problema) => {
+        // Solo con la cámara ya en marcha: en modo ratón no hay nada que avisar.
+        if (!['camera-active', 'camera-dark', 'hands-failing'].includes(this.status)) return;
+        this.setStatus(
+          problema === 'negra' ? 'camera-dark' : problema === 'deteccion' ? 'hands-failing' : 'camera-active',
+        );
+      },
+    );
     this.mouseAdapter = new MouseAdapter(target, (p) => {
       this.mousePointer = p;
       this.publish();
@@ -64,6 +76,7 @@ export class InputManager implements IInputManager {
       this.setStatus('camera-active');
     } catch (err) {
       console.warn('[InputManager] cámara no disponible:', err);
+      this.errorCamara = String(err).slice(0, 200);
       this.setStatus('camera-denied');
       this.mode = 'mouse';
     }
@@ -86,6 +99,11 @@ export class InputManager implements IInputManager {
     } else {
       void this.tryStartCamera();
     }
+  }
+
+  diagnostico(): string {
+    const fallo = this.errorCamara ? `\nal abrir la cámara: ${this.errorCamara}` : '';
+    return `entrada: ${this.status}\n${this.handTracker.diagnostico()}${fallo}`;
   }
 
   getStatus(): InputStatus {

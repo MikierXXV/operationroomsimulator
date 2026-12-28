@@ -68,6 +68,16 @@ export class HandUiController {
     const sobreUi = esInterfaz(bajoLaMano);
     if (!sobreUi) {
       this.reposo();
+      // En el menú su fondo tapa también el guante 3D: sin este cursor, mover la mano fuera del panel
+      // no enseña nada y parece que las manos no responden.
+      if (document.querySelector('#app:not(.modo-mesas) > #hud.en-menu')) {
+        this.cursor.hidden = false;
+        this.cursor.style.left = `${px}px`;
+        this.cursor.style.top = `${py}px`;
+        this.cursor.classList.toggle('pinching', mano.isPinching);
+        this.wasPinching.clear();
+        return true;
+      }
       // Importante: se olvida el estado de pinza al salir de la interfaz. Si no, entrar en el panel
       // con la mano ya cerrada contaría como flanco y pulsaría lo primero que hubiera debajo.
       this.wasPinching.clear();

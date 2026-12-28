@@ -58,6 +58,10 @@ export type InputStatus =
   | 'idle'
   | 'requesting-camera'
   | 'camera-active'
+  /** Cámara abierta, pero la imagen llega negra. */
+  | 'camera-dark'
+  /** Cámara abierta, pero la detección de manos falla una y otra vez. */
+  | 'hands-failing'
   | 'camera-denied'
   | 'camera-unavailable'
   | 'mouse-only';

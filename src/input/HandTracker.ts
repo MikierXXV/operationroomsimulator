@@ -6,6 +6,7 @@ import {
 import type { Landmark, Pointer } from '../types/contracts';
 import { clasificarMano, puntoDePinza } from './handShape';
 import type { Peticion, Respuesta, RespuestaManos } from './handWorker';
+import { SaludCamara, type ProblemaCamara } from './saludCamara';
 
 const WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const MODEL_URL =
@@ -166,9 +167,26 @@ export class HandTracker {
   /** Última duración de inferencia informada por el worker, para poder vigilarla. */
   ultimaInferenciaMs = 0;
 
-  constructor(video: HTMLVideoElement, onPointers: (pointers: Pointer[]) => void) {
+  private salud = new SaludCamara();
+  private problema: ProblemaCamara | null = null;
+  private onProblema: (problema: ProblemaCamara | null) => void;
+  /** Miniatura donde se mide la luz de la imagen. */
+  private muestra: CanvasRenderingContext2D | null = null;
+  private ultimaMuestra = 0;
+  /** Para la comprobación en pantalla (`?diag`): qué está pasando de verdad. */
+  private detecciones = 0;
+  private manos = 0;
+  private luzMedida: number | null = null;
+  private ultimoError = '';
+
+  constructor(
+    video: HTMLVideoElement,
+    onPointers: (pointers: Pointer[]) => void,
+    onProblema: (problema: ProblemaCamara | null) => void = () => {},
+  ) {
     this.video = video;
     this.onPointers = onPointers;
+    this.onProblema = onProblema;
   }
 
   /** Abre la cámara y arranca la detección. Lanza si el usuario deniega permiso. */
@@ -201,6 +219,8 @@ export class HandTracker {
       }
     }
 
+    this.salud = new SaludCamara();
+    this.problema = null;
     this.running = true;
     this.video.classList.add('active');
     this.loop();
@@ -301,8 +321,20 @@ export class HandTracker {
   /** Timestamps monótonos propios: MediaPipe rechaza los que no crecen. */
   private sello = 0;
 
+  diagnostico(): string {
+    const v = this.video;
+    return [
+      `vídeo ${v.videoWidth}×${v.videoHeight}, estado ${v.readyState}, ${v.paused ? 'PARADO' : 'en marcha'}, t=${v.currentTime.toFixed(1)}`,
+      `luz ${this.luzMedida === null ? '?' : this.luzMedida.toFixed(0)}/255`,
+      `detecciones ${this.detecciones}, manos ahora ${this.manos}`,
+      `último error: ${this.ultimoError || 'ninguno'}`,
+    ].join('\n');
+  }
+
   private loop = (): void => {
     if (!this.running) return;
+    // Lo primero: pase lo que pase debajo, el bucle no se muere.
+    requestAnimationFrame(this.loop);
 
     const ahora = performance.now();
     const hz = this.workerListo ? HandTracker.DETECCION_HZ_WORKER : HandTracker.DETECCION_HZ;
@@ -329,11 +361,57 @@ export class HandTracker {
           })
           .catch(() => {}); // fotograma no disponible aún; se reintenta en el siguiente
       } else if (this.landmarker) {
-        this.emit(this.landmarker.detectForVideo(this.video, ahora));
+        try {
+          this.emit(this.landmarker.detectForVideo(this.video, ahora));
+          this.salud.acierto();
+          this.detecciones += 1;
+        } catch (err) {
+          this.salud.fallo();
+          this.manos = 0;
+          this.ultimoError = String(err).slice(0, 200);
+          console.warn('[HandTracker] la detección ha fallado:', err);
+          // Sin manos nuevas, las últimas se quedarían clavadas y taparían al ratón.
+          this.smoothed.clear();
+          this.pinchState.clear();
+          this.onPointers([]);
+        }
       }
     }
-    requestAnimationFrame(this.loop);
+    this.vigilar(ahora);
   };
+
+  /** Mide la luz dos veces por segundo y avisa cuando cambia el diagnóstico. */
+  private vigilar(ahora: number): void {
+    if (ahora - this.ultimaMuestra >= 500 && this.video.readyState >= 2) {
+      this.ultimaMuestra = ahora;
+      const luz = this.medirLuz();
+      this.luzMedida = luz;
+      if (luz !== null) this.salud.luz(luz, ahora);
+    }
+    const problema = this.salud.problema();
+    if (problema === this.problema) return;
+    this.problema = problema;
+    this.onProblema(problema);
+  }
+
+  private medirLuz(): number | null {
+    try {
+      if (!this.muestra) {
+        const lienzo = document.createElement('canvas');
+        lienzo.width = 32;
+        lienzo.height = 24;
+        this.muestra = lienzo.getContext('2d', { willReadFrequently: true });
+      }
+      if (!this.muestra) return null;
+      this.muestra.drawImage(this.video, 0, 0, 32, 24);
+      const { data } = this.muestra.getImageData(0, 0, 32, 24);
+      let suma = 0;
+      for (let i = 0; i < data.length; i += 4) suma += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      return suma / (data.length / 4);
+    } catch {
+      return null; // sin medida no se diagnostica nada
+    }
+  }
 
   /**
    * Adapta la respuesta del worker al formato de MediaPipe y reutiliza `emit`.
@@ -471,6 +549,7 @@ handednesses: [],
       });
     });
 
+    this.manos = pointers.length;
     this.onPointers(pointers);
   }
 }

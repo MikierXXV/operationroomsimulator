@@ -13,6 +13,8 @@ const STATUS_LABEL: Record<InputStatus, string> = {
   idle: 'Iniciando…',
   'requesting-camera': 'Pidiendo cámara…',
   'camera-active': '🖐️ Manos activas',
+  'camera-dark': '⚠️ Cámara sin imagen',
+  'hands-failing': '⚠️ Manos sin detectar',
   'camera-denied': '⚠️ Cámara denegada · usa el ratón',
   'camera-unavailable': '⚠️ Sin cámara · usa el ratón',
   'mouse-only': '🖱️ Modo ratón',

@@ -1611,14 +1611,13 @@ export class SceneManager implements ISceneApi {
     this.fitCamera();
   }
 
-  /** La sala queda en el hueco libre: a la izquierda del panel, o encima si el panel va abajo. */
+  /** La sala queda en el hueco libre, encima de las tarjetas. */
   private encuadrarMenu(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const panelAbajo = window.matchMedia?.(CONSULTA_PANEL_ABAJO).matches ?? false;
-    const panel = Math.min(420, w * 0.4);
     this.camera.fov = panelAbajo ? 68 : MENU.fov;
-    this.camera.setViewOffset(w, h, panelAbajo ? 0 : panel / 2, panelAbajo ? h * 0.22 : 0, w, h);
+    this.camera.setViewOffset(w, h, 0, h * (panelAbajo ? 0.22 : 0.18), w, h);
     this.moverCamaraMenu();
   }
 

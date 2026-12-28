@@ -590,11 +590,28 @@ html, body {
 .inspector-hand.manteniendo::after {
   content: '';
   position: absolute;
-  inset: -13px;
+  /* Grande y hueco: rodea lo apuntado sin taparlo. */
+  inset: -26px;
   border-radius: 50%;
-  background: conic-gradient(var(--accent-warm) calc(var(--avance) * 1turn), rgba(6, 14, 18, 0.6) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  background: conic-gradient(var(--accent-warm) calc(var(--avance) * 1turn), rgba(6, 14, 18, 0.7) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+}
+
+/* Menú: el anillo va en el borde del botón apuntado. */
+.hand-cursor.en-borde.manteniendo::after { display: none; }
+#app:not(.modo-mesas) > #hud.en-menu .mano-encima:is(button, summary) { position: relative; }
+#app:not(.modo-mesas) > #hud.en-menu .mano-encima:is(button, summary)::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  padding: 7px;
+  border-radius: 16px;
+  pointer-events: none;
+  background: conic-gradient(var(--accent-warm) calc(var(--avance, 0) * 1turn), rgba(6, 14, 18, 0.55) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
 /* ---- Visor de inspección (modal) ---- */
@@ -787,10 +804,6 @@ html, body {
     padding: 12px 10px;
   }
   #hud.modo-manos .hud-panel { top: 56px; max-height: calc(100dvh - 56px - 72px - 16px); }
-  /* El menú no tiene mesa detrás que respetar: más ancho, para que los nombres quepan. */
-  .hud-panel.hud-menu { width: min(260px, 42vw); }
-  .hud-menu .hud-opcard-cab { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .hud-menu .hud-opcard, #hud.modo-manos .hud-opcard { padding: 10px; }
   .hud-actions, .hud-panel > .hud-actions { gap: 6px; margin-top: 6px; }
   #hud.modo-manos .hud-actions .hud-btn { min-height: 46px; font-size: 14px; padding: 6px 8px; }
   /* Con los botones fijos queda poco alto: sin el resumen del caso, se ven la bandeja y el reloj. */
@@ -1125,13 +1138,18 @@ html, body {
   pointer-events: none;
   transition: opacity 1.2s ease;
 }
-#hud.en-menu::before { background: radial-gradient(120% 100% at 30% 40%, #14333a, #081418 75%); }
-/* Oscurece solo donde hay texto: el título arriba, el panel a la derecha y el cartel abajo. */
+/* Sin sala: luz cenital y suelo de baldosa. */
+#hud.en-menu::before {
+  background:
+    radial-gradient(60% 45% at 50% 24%, rgba(51, 209, 201, 0.22), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 63px, rgba(120, 200, 220, 0.07) 63px 64px),
+    repeating-linear-gradient(90deg, transparent 0 63px, rgba(120, 200, 220, 0.07) 63px 64px),
+    radial-gradient(120% 100% at 50% 30%, #14333a, #081418 75%);
+}
+/* Oscurece solo donde hay texto: el título arriba y las tarjetas abajo. */
 #hud.en-menu::after {
   opacity: 0;
-  background:
-    linear-gradient(to bottom, rgba(5, 11, 14, 0.7), transparent 16%, transparent 84%, rgba(5, 11, 14, 0.6)),
-    linear-gradient(to left, rgba(5, 11, 14, 0.65), transparent 48%);
+  background: linear-gradient(to bottom, rgba(5, 11, 14, 0.7), transparent 14%, transparent 50%, rgba(5, 11, 14, 0.7));
 }
 .sala-lista #hud.en-menu::before { opacity: 0; }
 .sala-lista #hud.en-menu::after { opacity: 1; }
@@ -1139,62 +1157,202 @@ html, body {
 .modo-mesas #hud.en-menu::before,
 .modo-mesas #hud.en-menu::after { display: none; }
 
-/* ---- Menú de niveles como pantalla de juego ---- */
-.hud-panel.hud-menu { width: min(420px, 40vw); backdrop-filter: none; background: rgba(9, 19, 25, 0.88); }
-.hud-menu h2 { font-size: 26px; }
-.hud-menu .hud-oplist { gap: 14px; padding: 4px 8px; }
-.hud-menu .hud-opcard {
-  gap: 6px;
-  border-width: 2px;
+/* ---- Menú de niveles: fila de tarjetas de misión ---- */
+.hud-panel.hud-menu {
+  top: auto;
+  bottom: 10px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(980px, calc(100vw - 32px));
+  max-height: calc(100dvh - 84px);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* El panel de juego en modo manos se ancla arriba y sin centrar; el menú no. */
+#hud.modo-manos .hud-panel.hud-menu { top: auto; transform: translateX(-50%); max-height: calc(100dvh - 84px); }
+/* La cámara vive abajo a la derecha: el menú sigue centrado y deja ese hueco a los dos lados. */
+#app:has(#webcam.active) .hud-panel.hud-menu { width: min(980px, calc(100vw - 464px)); }
+.menu-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 6px;
+  padding: 6px 18px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(51, 209, 201, 0.16), rgba(255, 255, 255, 0.03) 60%);
+  background: rgba(6, 14, 18, 0.88);
+}
+.hud-menu .menu-cab h2 { margin: 0; font-size: 26px; }
+.menu-cab .hud-dim { margin: 0; color: var(--text); font-size: 14px; }
+.menu-pista {
+  margin: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-warm);
+}
+.hud-menu .hud-oplist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 4px 6px;
+}
+.hud-menu .hud-nivel-bloque { justify-content: flex-end; }
+.hud-menu .hud-opcard {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'arte' 'cab' 'dif' 'marca' 'jugar';
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  cursor: default;
+  border-width: 2px;
+  border-radius: 18px;
+  background: linear-gradient(170deg, #12343a, #0a171d 55%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.hud-menu .hud-opcard strong { font-size: 18px; flex: 1; }
-.hud-menu button.hud-opcard:hover,
-.hud-menu button.hud-opcard.mano-encima,
-.hud-menu .hud-opcard-mesa:hover,
-.hud-menu .hud-opcard-mesa:has(.mano-encima) {
-  transform: scale(1.025);
+.hud-menu .hud-opcard:hover,
+.hud-menu .hud-opcard:has(.mano-encima) {
+  transform: translateY(-4px);
   border-color: var(--accent);
-  box-shadow: 0 0 22px rgba(51, 209, 201, 0.35);
+  box-shadow: 0 0 24px rgba(51, 209, 201, 0.4);
 }
-.hud-menu .hud-opcard-mesa { cursor: default; }
+.hud-menu .hud-opcard.superado { border-color: var(--ok); }
+.hud-arte { grid-area: arte; width: 100%; height: 80px; }
+.hud-arte svg { display: block; width: 100%; height: 100%; }
+.hud-menu .hud-opcard-cab { grid-area: cab; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hud-menu .hud-opcard strong { font-size: 18px; line-height: 1.2; }
+/* Dificultad: barras grandes y con color, que se lee de lejos. */
+.hud-dificultad { grid-area: dif; display: flex; align-items: flex-end; gap: 4px; --nivel: var(--ok); }
+.hud-dificultad.d2 { --nivel: var(--accent-warm); }
+.hud-dificultad.d3 { --nivel: #ff7a7a; }
+.hud-dificultad i { width: 16px; height: 10px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
+.hud-dificultad i:nth-child(2) { height: 16px; }
+.hud-dificultad i:nth-child(3) { height: 22px; }
+.hud-dificultad i.llena { background: var(--nivel); }
+.hud-menu .hud-dificultad span { margin-left: 6px; font-size: 15px; font-weight: 700; color: var(--nivel); }
+.hud-menu .hud-opcard .hud-marca { grid-area: marca; font-size: 14px; color: var(--text); }
+.hud-menu .hud-opcard .hud-marca.sin-jugar { color: #b9ccd1; }
+.hud-jugar { grid-area: jugar; align-self: end; display: flex; gap: 8px; width: 100%; }
+.hud-jugar .hud-jugar-btn { flex: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.hud-menu .hud-opcard .hud-jugar-btn span { font-size: 19px; font-weight: 800; color: inherit; }
+.hud-menu .hud-opcard .hud-jugar-btn small { font-size: 14px; font-weight: 600; color: inherit; }
+.hud-jugar .hud-alterno { flex: 1; }
 .hud-menu .hud-btn.mano-encima { background-color: rgba(51, 209, 201, 0.28); }
 .hud-menu .hud-btn.primary.mano-encima { background-color: var(--accent); filter: brightness(1.2); }
-.hud-menu .hud-marca { font-size: 14px; }
-.hud-dificultad { flex: none; margin-left: auto; letter-spacing: 3px; color: var(--accent-warm) !important; font-size: 14px !important; }
-/* Dianas del menú: 64 px como poco con las manos. */
-#hud.modo-manos.en-menu button,
-#hud.modo-manos.en-menu summary { min-height: 64px; }
-#hud.modo-manos.en-menu summary { display: flex; align-items: center; gap: 6px; }
+/* Lo secundario: pequeño, alineado bajo su tarjeta y con diana suficiente para la mano. */
+.hud-extra { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 6px; min-height: 48px; }
+.hud-extra .hud-btn,
+.hud-extra .hud-historial summary {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 13px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(6, 14, 18, 0.9);
+  color: var(--text);
+}
+.hud-extra .hud-btn[aria-pressed='true'] { border-color: var(--accent); }
+.hud-extra .hud-historial { padding: 0; }
+.hud-extra .hud-historial summary { display: flex; align-items: center; gap: 6px; }
+.hud-extra .hud-historial-tabla { background: rgba(6, 14, 18, 0.92); border-radius: 8px; padding: 4px; }
+/* Dianas con las manos. Solo en el menú: en las mesas el HUD conserva la clase y la barra crecía. */
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu button,
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu summary { min-height: 64px; }
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu summary { display: flex; align-items: center; gap: 6px; }
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 48px; }
 #hud.modo-manos.en-menu .hud-credits { padding-top: 0; padding-bottom: 0; }
+/* Los créditos se quedan pequeños; el imán de la mano los alcanza igual. */
+#app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-credits summary { min-height: 40px; }
+/* Pantallas grandes: las tarjetas crecen con ellas. */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .hud-panel.hud-menu,
+  #app:has(#webcam.active) .hud-panel.hud-menu { width: 1240px; }
+  .hud-arte { height: 120px; }
+  .hud-menu .menu-cab h2 { font-size: 34px; }
+  .menu-cab .hud-dim { font-size: 17px; }
+  .menu-pista { font-size: 22px; }
+  .hud-menu .hud-opcard strong { font-size: 24px; }
+  .hud-menu .hud-dificultad span,
+  .hud-menu .hud-opcard .hud-marca,
+  .hud-menu .hud-opcard .hud-jugar-btn small { font-size: 17px; }
+  .hud-menu .hud-opcard .hud-jugar-btn span { font-size: 24px; }
+}
 
 @media (max-width: 640px) {
-  .hud-panel.hud-menu { width: calc(100vw - 32px); }
-  #hud.en-menu::after {
-    background: linear-gradient(to bottom, rgba(5, 11, 14, 0.7), transparent 14%, transparent 45%, rgba(5, 11, 14, 0.6));
-  }
+  .hud-panel.hud-menu,
+  #hud.modo-manos .hud-panel.hud-menu { bottom: 8px; max-height: 66dvh; }
+  #app:has(#webcam.active) .hud-panel.hud-menu { left: 50%; width: calc(100vw - 32px); }
+  .hud-menu .hud-oplist { grid-template-columns: minmax(0, 1fr); }
 }
+/* Móvil tumbado: el dibujo pasa al lado del nombre y las tres tarjetas caben sin desplazar. */
 @media (max-height: 500px) {
-  .hud-panel.hud-menu { width: min(300px, 44vw); }
-  .hud-menu h2 { font-size: 18px; }
-  .hud-menu .hud-opcard strong { font-size: 15px; }
-  /* Los botones de 64 px tienen que verse sin desplazar: el panel usa todo el alto y la cámara y el
-     cartel se van a la izquierda. */
-  #hud.modo-manos.en-menu .hud-panel { max-height: calc(100dvh - 64px); }
-  .hud-menu h2 { margin-bottom: 2px; }
-  .hud-menu .hud-oplist { padding-top: 0; }
-  .hud-menu .hud-opcard-cab { flex-direction: row; align-items: baseline; flex-wrap: wrap; }
-  .hud-menu .hud-opcard, #hud.modo-manos.en-menu .hud-opcard { padding: 6px 10px; gap: 2px; }
-  #app:has(#hud.en-menu) #webcam.active { left: 8px; right: auto; }
-  #hud.en-menu .gestos-aviso {
-    left: 112px;
-    transform: none;
-    max-width: calc(100vw - min(300px, 44vw) - 152px);
-    white-space: normal;
+  .hud-panel.hud-menu,
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-panel.hud-menu {
+    top: auto;
+    bottom: 6px;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 56px);
   }
+  #app:has(#webcam.active) .hud-panel.hud-menu,
+  #app:has(#webcam.active) > #hud.modo-manos.en-menu .hud-panel.hud-menu {
+    left: calc(50% + 52px);
+    width: calc(100vw - 120px);
+  }
+  #app:has(#hud.en-menu) #webcam.active { left: 8px; right: auto; }
+  .menu-cab { gap: 2px 12px; padding: 3px 14px; margin-bottom: 2px; }
+  .hud-menu .menu-cab h2 { font-size: 17px; }
+  .menu-cab .hud-dim { display: none; }
+  .menu-pista { width: auto; font-size: 14px; }
+  .hud-menu .hud-oplist { gap: 8px; padding: 4px 2px 0; }
+  .hud-menu .hud-opcard,
+  #hud.modo-manos.en-menu .hud-opcard {
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-areas: 'arte cab' 'arte dif' 'marca marca' 'jugar jugar';
+    gap: 3px 6px;
+    padding: 6px 8px 8px;
+    border-radius: 14px;
+  }
+  .hud-arte { height: 48px; align-self: center; }
+  .hud-menu .hud-opcard-cab { align-items: flex-start; text-align: left; gap: 2px; }
+  .hud-menu .hud-opcard strong { font-size: 14px; }
+  .hud-dificultad { justify-self: start; }
+  .hud-dificultad i { width: 11px; height: 7px; }
+  .hud-dificultad i:nth-child(2) { height: 11px; }
+  .hud-dificultad i:nth-child(3) { height: 15px; }
+  .hud-menu .hud-dificultad span { font-size: 12px; }
+  .hud-menu .hud-opcard .hud-marca { font-size: 12px; }
+  .hud-jugar { gap: 5px; }
+  .hud-jugar .hud-btn { padding: 2px 6px; }
+  .hud-menu .hud-opcard .hud-jugar-btn small { font-size: 12px; }
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-jugar .hud-btn { min-height: 56px; }
+  .hud-menu .hud-opcard .hud-jugar-btn span { font-size: 16px; }
+  .hud-extra { min-height: 44px; gap: 4px; }
+  .hud-extra .hud-btn,
+  .hud-extra .hud-historial summary { padding: 2px 8px; font-size: 12px; }
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 44px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .hud-menu .hud-opcard { transition: none; }
+  .hud-menu .hud-opcard:hover,
+  .hud-menu .hud-opcard:has(.mano-encima) { transform: none; }
+}
+
 
 .mesa-vista + .mesa-btn:not(.mesa-vista) { margin-top: 8px; }
 .mesa-aviso {
@@ -1252,19 +1410,19 @@ html, body {
   .mesa-lupa { top: 50px; }
   .mesa-ventana .hud-mas { min-height: 44px; }
   .mesa-lupa div { font-size: 13px; }
-  /* El menú: que quepan las dos filas de botones de la tarjeta. */
-  .hud-menu h2 + .hud-dim { display: none; }
-  .hud-menu .hud-opcard-mesa { gap: 2px; }
-  .hud-menu .hud-modos { margin-top: 4px; }
-  .hud-menu .hud-modos .hud-btn { min-height: 44px; padding: 4px; }
   /* El circulante habla arriba, entre la barra y «Usar manos»: abajo le quitaría alto a la mesa. */
   .mesa-pie > .mesa-voz {
     position: fixed;
+    /* Una pieza más de la barra de arriba: misma altura y borde que sus botones. */
     top: 4px;
     left: 376px;
     right: 112px;
-    max-height: 46px;
+    height: 44px;
+    display: flex;
+    align-items: center;
     overflow: hidden;
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
     font-size: 12px;
     line-height: 1.2;
   }

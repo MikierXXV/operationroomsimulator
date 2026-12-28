@@ -680,3 +680,10 @@ atajo, medido respecto al tamaño de la mano solo en la interfaz; el agarre de p
 la partida pide 1,8 s (o los dos pellizcos de siempre). Una pulsación por visita, y tras cambiar de pantalla hay que
 mover la mano. La mano abierta no detiene el anillo (es la postura de reposo); dos dedos, puño y pinza sí. En el visor de
 la ficha, la ✕ y el zoom llevan el mismo anillo.
+
+## 15. Menú de misiones (28-12-2026)
+
+Los niveles son una fila de tarjetas abajo y la sala queda libre arriba. Cada tarjeta tiene un dibujo SVG propio
+(`src/ui/menu/ilustraciones.ts`), dificultad en barras con color, mejor nota o «Sin jugar» y un botón «Jugar»; en las
+dos mesas «Jugar» abre Aprender (Examen una vez aprendida) y el otro modo queda al lado. «Acerca de», «Sin bromas» e
+historiales van bajo la tarjeta. La pista de gestos está en la cabecera del menú, no flotando.

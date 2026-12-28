@@ -178,6 +178,9 @@ export class HandUiController {
     }
     const apuntada = this.fijada?.clave ?? salida.clave;
     this.resaltar((apuntada && elementos.get(apuntada)) || null);
+    // En el menú el progreso se dibuja en el borde de la diana: el anillo del cursor taparía su texto.
+    (this.resaltada as HTMLElement | null)?.style.setProperty('--avance', String(salida.avance));
+    this.cursor.classList.toggle('en-borde', enMenu && this.resaltada !== null);
 
     /*
      * LA PINZA MANDA SOBRE LA FORMA. Aquí no se descarta nada por parecer un puño.
@@ -273,6 +276,7 @@ export class HandUiController {
   private resaltar(diana: Element | null): void {
     if (this.resaltada === diana) return;
     this.resaltada?.classList.remove('mano-encima');
+    (this.resaltada as HTMLElement | null)?.style.removeProperty('--avance');
     diana?.classList.add('mano-encima');
     this.resaltada = diana;
   }

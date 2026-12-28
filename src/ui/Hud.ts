@@ -8,6 +8,7 @@ import type {
 } from '../types/contracts';
 import { ajustarCorte, desplazamientoARestaurar, type DesplazamientoGuardado } from './hudScroll';
 import { menuDeOperaciones } from '../engine/mesa/menu';
+import { ilustracion } from './menu/ilustraciones';
 
 const STATUS_LABEL: Record<InputStatus, string> = {
   idle: 'Iniciando…',
@@ -219,7 +220,8 @@ export class Hud {
       this.root.appendChild(this.result(state));
     }
 
-    if (this.mode === 'hands') this.root.appendChild(this.avisoGestos(state));
+    // En el menú la pista de gestos va en la cabecera del panel: suelta abajo se montaba sobre las tarjetas.
+    if (this.mode === 'hands' && state && state.phase !== 'menu') this.root.appendChild(this.avisoGestos(state));
     if (this.credited.length || this.sceneCredit) this.root.appendChild(this.credits());
 
     // Y se devuelve al sitio, ya con el panel nuevo medido. Ver `hudScroll.ts`.
@@ -254,10 +256,8 @@ export class Hud {
       clase += ' urgente';
     } else if (fase === 'result') {
       texto = '☝ Apunta y mantén una opción · 🤏 o pellizca';
-    } else if (fase === 'preparing') {
-      texto = '☝ Apunta y mantén · «He terminado» tarda un poco más · ✌ Desplaza';
     } else {
-      texto = '☝ Apunta y mantén para elegir · ✌ Dos dedos desplaza · ✋ Historial';
+      texto = '☝ Apunta y mantén · «He terminado» tarda un poco más · ✌ Desplaza';
     }
 
     const aviso = el('div', clase);
@@ -343,15 +343,22 @@ export class Hud {
   }
 
   /**
-   * Menú de niveles.
+   * Menú de niveles: una fila de tarjetas de misión abajo, con la sala libre arriba.
    *
    * Cada tarjeta lleva su mejor marca: sin eso, «pasar a otro nivel» sería solo cambiar de pantalla
    * y no habría ninguna razón para volver a intentar uno ya jugado.
    */
   private menu(state: EngineState | null): HTMLElement {
     const panel = el('div', 'hud-panel hud-menu interactive');
-    panel.appendChild(el('h2', '', 'Elige un nivel'));
-    panel.appendChild(el('p', 'hud-dim', 'Prepara la mesa con los instrumentos correctos.'));
+    const cabecera = el('div', 'menu-cab');
+    cabecera.append(
+      el('h2', '', 'Elige un nivel'),
+      el('p', 'hud-dim', 'Prepara la mesa con los instrumentos correctos.'),
+    );
+    if (this.mode === 'hands') {
+      cabecera.append(el('p', 'menu-pista', '☝ Apunta y mantén para elegir · ✌ Desplaza · ✋ Historial'));
+    }
+    panel.appendChild(cabecera);
 
     const list = el('div', 'hud-oplist');
     const mesas = new Map(this.mesas.map((t) => t()).map((m) => [m.id, m]));
@@ -368,35 +375,27 @@ export class Hud {
         ...(op.distractors ?? []),
       ]).size;
       const p = this.cb.getProgress(op.id);
-
-      const card = el('button', `hud-opcard ${p?.passed ? 'superado' : ''}`) as HTMLButtonElement;
-      const cabecera = el('div', 'hud-opcard-cab');
-      cabecera.append(
-        el('span', 'hud-nivel', `Nivel ${op.level ?? i + 1}`),
-        el('strong', '', op.name),
-        dificultad(op.level ?? i + 1),
-      );
-      card.appendChild(cabecera);
-      card.appendChild(
-        el('span', '', `${op.specialty ?? ''} · ${op.required.length} obligatorios de ${piezas}`),
-      );
-
-      const marca = el('span', 'hud-marca');
+      const marca = el('span', `hud-marca ${p ? '' : 'sin-jugar'}`);
       if (!p) {
-        marca.textContent = 'Sin intentar';
+        marca.textContent = 'Sin jugar';
       } else {
         const t = p.bestTimeMs !== null ? ` · ⏱ ${formatTime(p.bestTimeMs)}` : '';
-        marca.innerHTML = `${p.passed ? '✔ ' : ''}Mejor: <b>${p.bestScore}/100</b>${t}`;
+        marca.innerHTML = `${p.passed ? '✔' : '★'} Mejor: <b>${p.bestScore}/100</b>${t}`;
       }
-      card.appendChild(marca);
 
-      card.onclick = () => this.cb.onSelectOperation(op.id);
+      const card = tarjeta(op.id, op.level ?? i + 1, op.name, !!p?.passed);
+      card.title = `${op.specialty ?? ''} · ${op.required.length} obligatorios de ${piezas}`;
+      const jugar = botonJugar('Preparar la mesa');
+      jugar.onclick = () => this.cb.onSelectOperation(op.id);
+      const acciones = el('div', 'hud-jugar');
+      acciones.appendChild(jugar);
+      card.append(marca, acciones);
 
-      // La tarjeta es un <button>; el historial NO puede ir dentro (anidar controles en un botón es
-      // HTML inválido y rompe el clic). Van hermanados dentro de un contenedor.
+      // Lo secundario va fuera de la tarjeta, en su propia fila.
       const bloque = el('div', 'hud-nivel-bloque');
-      bloque.appendChild(card);
-      if (p?.history.length) bloque.appendChild(this.historial(p.history));
+      const extra = el('div', 'hud-extra');
+      if (p?.history.length) extra.appendChild(this.historial(p.history));
+      bloque.append(card, extra);
       list.appendChild(bloque);
     });
     panel.appendChild(list);
@@ -404,53 +403,35 @@ export class Hud {
     return enCuerpo(panel);
   }
 
-  /** Nivel con dos modos: la tarjeta no es un botón, los botones van dentro. */
+  /** Nivel con dos modos: «Jugar» abre el que toca y el otro queda al lado, más pequeño. */
   private tarjetaMesa(m: TarjetaMesa): HTMLElement {
     const bloque = el('div', 'hud-nivel-bloque');
-    const card = el('div', `hud-opcard hud-opcard-mesa ${m.mejor?.aprobado ? 'superado' : ''}`);
-    const cabecera = el('div', 'hud-opcard-cab');
-    cabecera.append(el('span', 'hud-nivel', `Nivel ${m.nivel}`), el('strong', '', m.nombre), dificultad(m.nivel));
-    card.append(cabecera, el('span', '', `${m.especialidad} · Prepara las dos mesas`));
+    const card = tarjeta(m.id, m.nivel, m.nombre, !!m.mejor?.aprobado);
+    card.title = `${m.especialidad} · Prepara las dos mesas`;
 
-    const marca = el('span', 'hud-marca');
     const partes = [
+      m.mejor ? `${m.mejor.aprobado ? '✔' : '★'} Mejor examen: ${m.mejor.nota}/100` : '',
       m.aprendida ? '✔ Aprendida' : '',
-      m.mejor ? `${m.mejor.aprobado ? '✔ ' : ''}Mejor examen: ${m.mejor.nota}/100` : '',
+      m.antigua !== null && !m.mejor ? `Antes, solo selección: ${m.antigua}` : '',
+      m.insignias.length && !m.sinBromas ? `🏅 ${m.insignias.length}` : '',
     ].filter(Boolean);
-    marca.textContent = partes.join(' · ') || 'Sin intentar';
+    const marca = el('span', `hud-marca ${partes.length ? '' : 'sin-jugar'}`, partes.join(' · ') || 'Sin jugar');
+    if (m.insignias.length && !m.sinBromas) marca.title = m.insignias.join(' · ');
     card.appendChild(marca);
-    if (m.antigua !== null) {
-      card.appendChild(el('span', 'hud-dim', `Antes, solo selección: ${m.antigua}`));
-    }
-    if (m.insignias.length && !m.sinBromas) {
-      card.appendChild(el('span', 'hud-marca', m.insignias.map((i) => `🏅 ${i}`).join(' · ')));
-    }
 
     let perfil = this.perfilElegido.get(m.id) ?? m.perfil;
-    if (m.perfiles.length > 1) {
-      const fila = el('label', 'hud-dim', 'Hospital: ');
-      const select = document.createElement('select');
-      for (const p of m.perfiles) select.add(new Option(p.nombre, p.id, false, p.id === perfil));
-      select.onchange = () => {
-        perfil = select.value;
-        this.perfilElegido.set(m.id, perfil);
-      };
-      fila.appendChild(select);
-      card.appendChild(fila);
-    }
+    const [principal, otro] = m.aprendida
+      ? ([['examen', 'Examen'], ['aprender', 'Aprender']] as const)
+      : ([['aprender', 'Aprender'], ['examen', 'Examen']] as const);
+    const acciones = el('div', 'hud-jugar');
+    const jugar = botonJugar(principal[1]);
+    jugar.onclick = () => m.onModo(principal[0], perfil);
+    const alterno = el('button', 'hud-btn hud-alterno', otro[1]) as HTMLButtonElement;
+    alterno.onclick = () => m.onModo(otro[0], perfil);
+    acciones.append(jugar, alterno);
+    card.appendChild(acciones);
 
-    const botones = el('div', 'hud-modos');
-    for (const [modo, texto, clase] of [
-      ['aprender', 'Aprender', m.aprendida ? 'hud-btn' : 'hud-btn primary'],
-      ['examen', 'Examen', m.aprendida ? 'hud-btn primary' : 'hud-btn'],
-    ] as const) {
-      const b = el('button', clase, texto) as HTMLButtonElement;
-      b.onclick = () => m.onModo(modo, perfil);
-      botones.appendChild(b);
-    }
-    card.appendChild(botones);
-
-    const extra = el('div', 'hud-modos');
+    const extra = el('div', 'hud-extra');
     const acerca = el('button', 'hud-btn', 'Acerca de') as HTMLButtonElement;
     acerca.onclick = () => m.onAcerca();
     const bromas = el('button', 'hud-btn', 'Sin bromas') as HTMLButtonElement;
@@ -460,8 +441,18 @@ export class Hud {
       this.render(this.lastState);
     };
     extra.append(acerca, bromas);
-    card.appendChild(extra);
-    bloque.appendChild(card);
+
+    if (m.perfiles.length > 1) {
+      const fila = el('label', 'hud-dim', 'Hospital: ');
+      const select = document.createElement('select');
+      for (const p of m.perfiles) select.add(new Option(p.nombre, p.id, false, p.id === perfil));
+      select.onchange = () => {
+        perfil = select.value;
+        this.perfilElegido.set(m.id, perfil);
+      };
+      fila.appendChild(select);
+      extra.appendChild(fila);
+    }
 
     if (m.ultimos.length) {
       const det = el('details', 'hud-historial') as HTMLDetailsElement;
@@ -478,8 +469,9 @@ export class Hud {
         tabla.appendChild(fila);
       });
       det.appendChild(tabla);
-      bloque.appendChild(det);
+      extra.appendChild(det);
     }
+    bloque.append(card, extra);
     return bloque;
   }
 
@@ -682,10 +674,29 @@ export class Hud {
   }
 }
 
-/** El número de nivel como marcas de dificultad. */
+/** La parte común de una tarjeta de misión: dibujo, nivel, nombre y dificultad. */
+function tarjeta(id: string, nivel: number, nombre: string, superado: boolean): HTMLElement {
+  const card = el('div', `hud-opcard ${superado ? 'superado' : ''}`);
+  const arte = el('div', 'hud-arte');
+  arte.innerHTML = ilustracion(id);
+  const cabecera = el('div', 'hud-opcard-cab');
+  cabecera.append(el('span', 'hud-nivel', `Nivel ${nivel}`), el('strong', '', nombre));
+  card.append(arte, cabecera, dificultad(nivel));
+  return card;
+}
+
+function botonJugar(detalle: string): HTMLButtonElement {
+  const b = el('button', 'hud-btn primary hud-jugar-btn') as HTMLButtonElement;
+  b.append(el('span', 'hud-jugar-txt', '▶ Jugar'), el('small', '', detalle));
+  return b;
+}
+
+/** El número de nivel como tres barras crecientes, con su nombre. */
 function dificultad(nivel: number): HTMLElement {
   const n = Math.max(1, Math.min(3, nivel));
-  const marcas = el('span', 'hud-dificultad', '●'.repeat(n) + '○'.repeat(3 - n));
+  const marcas = el('div', `hud-dificultad d${n}`);
+  for (let i = 1; i <= 3; i++) marcas.appendChild(el('i', i <= n ? 'llena' : ''));
+  marcas.appendChild(el('span', '', ['Inicial', 'Intermedia', 'Avanzada'][n - 1]));
   marcas.title = `Dificultad ${n} de 3`;
   return marcas;
 }

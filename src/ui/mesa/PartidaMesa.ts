@@ -12,6 +12,7 @@ import type { ProgresoMesa } from '../../engine/ProgresoMesa';
 import type { IdVista } from '../../scene/mesas';
 import type { SceneManager } from '../../scene/SceneManager';
 import type { Instrument } from '../../types/contracts';
+import { soloUnRotulo } from '../../scene/mesas';
 import frases from './frases.json';
 import { citaFuentes, cuantos, erroresVisibles,NOMBRE_GRUPO, siguientePaso, type Contexto, type Paso } from './guia';
 import { boton, nodo, ventana, ventanaAviso, ventanaNota, type BotonVentana } from './pantallas';
@@ -213,6 +214,10 @@ export class PartidaMesa {
         this.nombres = !this.nombres;
         b.setAttribute('aria-pressed', String(this.nombres));
         scene.setNombres(this.nombres);
+        if (this.nombres && soloUnRotulo(window.innerHeight)) {
+          this.voz = frases.tocaUnaPieza;
+          this.pintar();
+        }
       });
       b.setAttribute('aria-pressed', String(this.nombres));
       this.barra.appendChild(b);

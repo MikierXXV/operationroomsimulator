@@ -12,6 +12,8 @@ import {
   ESCALA_MESA,
   HOLGURA,
   reservasMesa,
+  rotuloUnico,
+  soloUnRotulo,
   vistaCamara,
   zonaCercana,
   zonaRect,
@@ -163,5 +165,19 @@ describe('nombre de la pieza pedida', () => {
     const s = colocarEtiqueta(pieza, tam, [letrero], limite);
     expect(s.x).toBeGreaterThanOrEqual(pieza.x1);
     expect(s.y).toBeGreaterThanOrEqual(limite.y0);
+  });
+});
+
+describe('nombres en una pantalla baja', () => {
+  it('rotula una sola pieza en el móvil apaisado y todas en el escritorio', () => {
+    expect([375, 390].every(soloUnRotulo)).toBe(true);
+    expect([768, 1080].some(soloUnRotulo)).toBe(false);
+  });
+
+  it('la señalada manda sobre la tocada, y al arrastrar no hay rótulo', () => {
+    expect(rotuloUnico('b', 'a', false)).toBe('b');
+    expect(rotuloUnico(null, 'a', false)).toBe('a');
+    expect(rotuloUnico(null, null, false)).toBeNull();
+    expect(rotuloUnico('b', 'a', true)).toBeNull();
   });
 });

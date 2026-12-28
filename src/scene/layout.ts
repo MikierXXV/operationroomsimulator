@@ -646,6 +646,8 @@ export function separarRotulos(
       } else if (obstaculos.some(pisa)) return;
       const guia = guiaDeRotulo(caja, anclas[i]);
       const propia = distancia(guia);
+      // Tampoco cruza lo que ya está puesto: el nombre de la pedida o un letrero.
+      if (propia > 7 && fijos.some((f) => atraviesa(guia, f))) c += 200;
       for (let j = 0; j < rotulos.length && c < coste; j++) {
         if (j === i) continue;
         if (distancia(guiaDeRotulo(caja, anclas[j])) < propia + 4) c += 30;

@@ -243,7 +243,8 @@ export function siguientePaso(c: Contexto, e: EstadoMesa, saltadas: ReadonlySet<
         ? `Monta la Mayo: pulsa «Auxiliar», toca ${nombre} (está en ${donde}) y pulsa «A la Mayo».`
         : `Monta la Mayo: en la mesa «Mayo», arrastra ${nombre} a «${zona}».`,
       porque: pieza.porque,
-      unidad: (unidades.find((u) => u.sitio.mesa !== 'mayo') ?? unidades[0]).id,
+      // La que falta por poner, no una gemela que ya está en su sitio.
+      unidad: (unidades.find((u) => u.sitio.mesa !== 'mayo') ?? unidades.find((u) => 'espera' in u.sitio) ?? unidades[0]).id,
     };
   }
 

@@ -405,12 +405,15 @@ export class EscenaMesas {
     if (this.cogida?.clave === p.clave && this.cogida.movida) return;
     let apiladas = 0;
     let aparte = 0;
+    // Señaladas todas, vuelven a ser un montón, centrado en su recuadro.
+    const hechas = p.ids.filter((id) => p.contadas.has(id)).length;
+    const dosMontones = hechas > 0 && hechas < p.ids.length;
     for (const id of p.ids) {
       const g = p.grupos.get(id)!;
       // Las gasas ya señaladas pasan a un segundo montón al lado.
       const contada = p.ids.length > 1 && p.contadas.has(id);
       const nivel = contada ? aparte++ : apiladas++;
-      const dx = contada ? p.w * 0.45 : p.ids.length > 1 && p.contadas.size ? -p.w * 0.45 : 0;
+      const dx = !dosMontones ? 0 : contada ? p.w * 0.45 : -p.w * 0.45;
       g.position.set(x + dx, p.y + nivel * 0.004, z);
       g.rotation.set(0, p.rotY, -p.inclinacion, 'YZX');
       g.scale.setScalar(k);
@@ -586,6 +589,25 @@ export class EscenaMesas {
   seleccion(): { unidad: string; instrumento: string; mesa: IdMesa } | null {
     const p = this.de(this.elegida);
     return p ? { unidad: p.ids[0], instrumento: p.instrumento, mesa: p.sitio.mesa } : null;
+  }
+
+  /** ¿Hay una pieza en el aire, ya movida? */
+  arrastrando(): boolean {
+    return !!this.cogida?.movida;
+  }
+
+  /** Las zonas de soltar de una mesa a la vista, como esquinas: un rótulo no debe taparlas. */
+  zonasVisibles(mesas: IdMesa[]): THREE.Vector3[][] {
+    return mesas.flatMap((id) => {
+      const { mesa } = this.distribucion[id];
+      return Object.values(this.montaje.perfil.mesas[id].zonas).map((z) => {
+        const r = zonaRect(mesa, z.rect);
+        return [
+          new THREE.Vector3(r.minX, SURFACE_Y, r.minZ), new THREE.Vector3(r.maxX, SURFACE_Y, r.minZ),
+          new THREE.Vector3(r.minX, SURFACE_Y, r.maxZ), new THREE.Vector3(r.maxX, SURFACE_Y, r.maxZ),
+        ];
+      });
+    });
   }
 
   instrumentoDe(id: string): string | null {

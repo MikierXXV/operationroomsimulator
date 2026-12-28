@@ -1,4 +1,5 @@
 {
+  "tocaUnaPieza": "Toca una pieza para ver su nombre.",
   "saludo": "Soy tu circulante. Tú señalas y yo apunto.",
   "apuntado": "Apuntado: van {cuantos}.",
   "apuntadoUno": "Apuntado: va {cuantos}.",

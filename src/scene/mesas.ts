@@ -268,6 +268,16 @@ export interface CajaPx {
   y1: number;
 }
 
+/** En una pantalla baja los 18 rótulos no caben sin tapar la mesa: solo se rotula una pieza. */
+export const soloUnRotulo = (altoPx: number): boolean => altoPx <= 500;
+
+/**
+ * Qué pieza se rotula cuando solo cabe una: la señalada (ratón, mano o dedo) y, si no, la última
+ * tocada. Mientras se arrastra, ninguna: el rótulo taparía el sitio donde se va a soltar.
+ */
+export const rotuloUnico = (senalada: string | null, elegida: string | null, arrastrando: boolean): string | null =>
+  arrastrando ? null : senalada ?? elegida;
+
 /**
  * Dónde poner el nombre de la pieza pedida: pegado a ella, encima, debajo o a un lado, dentro de
  * `limite` y sin tapar los letreros. Devuelve la esquina superior izquierda; si todos los sitios
@@ -287,6 +297,14 @@ export function colocarEtiqueta(
     { x: pieza.x1 + 6, y: cy - tam.h / 2 },
     { x: pieza.x0 - tam.w - 6, y: cy - tam.h / 2 },
   ];
+  // Si esos cuatro pisan algo, se barre el contorno de la pieza sin despegarse de ella.
+  const contorno: { x: number; y: number }[] = [];
+  for (let y = pieza.y0 - tam.h - 16; y <= pieza.y1 + 16; y += 4) {
+    for (let x = pieza.x0 - tam.w - 16; x <= pieza.x1 + 16; x += 6) contorno.push({ x, y });
+  }
+  // Primero lo más arrimado.
+  const lejos = (s: { x: number; y: number }): number => Math.hypot(s.x + tam.w / 2 - cx, s.y + tam.h / 2 - cy);
+  sitios.push(...contorno.sort((a, b) => lejos(a) - lejos(b)));
   const cruce = (a: CajaPx, b: CajaPx): number =>
     Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
   let mejor = sitios[0];
@@ -301,6 +319,8 @@ export function colocarEtiqueta(
       coste = c;
       mejor = { x, y };
     }
+    // Ya no se puede mejorar: casi siempre, con el primer sitio.
+    if (coste === 0) break;
   }
   return mejor;
 }

@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { DropZone, Instrument, ISceneApi, Pointer } from '../types/contracts';
 import { iluminar, InstrumentFactory, opacar } from './InstrumentFactory';
 import { EscenaMesas, type MontajeMesas, type Rotulable } from './EscenaMesas';
-import { colocarEtiqueta, reservasMesa, vistaCamara, type IdVista } from './mesas';
+import { colocarEtiqueta, reservasMesa, rotuloUnico, soloUnRotulo, vistaCamara, type IdVista } from './mesas';
 import type { EstadoMesa } from '../engine/mesa/tipos';
 import { HandGlove } from './handGlove';
 import { avanzarIntro, curvaIntro } from './intro';
@@ -1428,32 +1428,47 @@ export class SceneManager implements ISceneApi {
     }
     nodo.hidden = false;
     if (nodo.textContent !== p.nombre) nodo.textContent = p.nombre;
+    const s = this.junto(nodo, p.esquinas, this.mesas!.rotulables());
+    nodo.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
+  }
+
+  /** La caja en pantalla de unas esquinas de la mesa. */
+  private cajaDe(esquinas: THREE.Vector3[]): { x0: number; y0: number; x1: number; y1: number } {
+    const q = esquinas.map((e) => this.enPantalla(e));
+    const xs = q.map((n) => n.x);
+    const ys = q.map((n) => n.y);
+    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  }
+
+  /**
+   * Dónde va el nombre de una pieza, pegado a ella y sin guía. Los letreros y botones pesan más que
+   * las zonas de soltar, y estas más que las piezas vecinas.
+   */
+  private junto(nodo: HTMLElement, esquinas: THREE.Vector3[], otras: Rotulable[]): { x: number; y: number } {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const puntos = p.esquinas.map((e) => this.enPantalla(e));
-    const pieza = {
-      x0: Math.min(...puntos.map((q) => q.x)), y0: Math.min(...puntos.map((q) => q.y)),
-      x1: Math.max(...puntos.map((q) => q.x)), y1: Math.max(...puntos.map((q) => q.y)),
-    };
+    const fijos = [
+      ...this.cajasLetreros(),
+      ...[
+        // El nombre de la pedida también estorba a los demás.
+        nodo === this.etiquetaPedida ? null : this.etiquetaPedida,
+        this.lupa?.marco, ...document.querySelectorAll<HTMLElement>('#webcam.active, .mesa-barra, .mesa-botones, .mesa-voz, .hud-toggle')]
+        .filter((n): n is HTMLElement => !!n && !n.hidden && n.getClientRects().length > 0)
+        .map((n) => n.getBoundingClientRect()),
+    ].map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
+    const zonas = this.mesas!.zonasVisibles(this.vista === 'ambas' ? ['auxiliar', 'mayo'] : [this.vista])
+      .map((z) => this.cajaDe(z));
     const m = reservasMesa(w, h, this.manos, this.filaInferior);
-    const s = colocarEtiqueta(
-      pieza,
+    return colocarEtiqueta(
+      this.cajaDe(esquinas),
       { w: nodo.offsetWidth, h: nodo.offsetHeight },
-      // La lupa también estorba: el nombre no puede quedar debajo.
       [
-        ...[...this.cajasLetreros(), ...(this.lupa && !this.lupa.marco.hidden ? [this.lupa.marco.getBoundingClientRect()] : [])]
-          .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom })),
-        // Las piezas vecinas tampoco se tapan.
-        ...(this.mesas?.rotulables() ?? []).map((r) => {
-          const q = r.esquinas.map((e) => this.enPantalla(e));
-          const xs = q.map((n) => n.x);
-          const ys = q.map((n) => n.y);
-          return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-        }),
+        ...fijos.flatMap((f) => [f, f, f, f, f, f]),
+        ...zonas.flatMap((z) => [z, z, z, z]),
+        ...otras.map((r) => this.cajaDe(r.esquinas)),
       ],
       { x0: 4, y0: m.arriba - 4, x1: w - m.der, y1: h - m.abajo },
     );
-    nodo.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
   }
 
   private cajasLetreros(): DOMRect[] {
@@ -1581,6 +1596,34 @@ export class SceneManager implements ISceneApi {
     this.firmaRotulos = '';
   }
 
+  /** Pantalla baja: un solo rótulo, pegado a la pieza señalada o tocada, sin guía. */
+  private pintarRotuloUnico(enMesas: Rotulable[], w: number, h: number): void {
+    const mesas = this.mesas!;
+    const id = rotuloUnico(this.hoveredId, mesas.seleccion()?.unidad ?? null, mesas.arrastrando());
+    const p = enMesas.find((r) => r.id === id);
+    if (!p) {
+      if (this.rotulos.size) this.borrarRotulos();
+      return;
+    }
+    const firma = `${w}x${h}|${id}|${JSON.stringify([
+      this.cajaDe(p.esquinas),
+      this.cajasLetreros(),
+      this.etiquetaPedida?.style.transform,
+      this.lupa?.marco.hidden,
+    ])}`;
+    if (firma === this.firmaRotulos) return;
+    this.borrarRotulos();
+    this.firmaRotulos = firma;
+
+    const nodo = document.createElement('span');
+    nodo.className = 'rotulo senalado';
+    nodo.textContent = p.nombre;
+    this.capaRotulos!.appendChild(nodo);
+    this.rotulos.set(p.id, nodo);
+    const s = this.junto(nodo, p.esquinas, enMesas.filter((r) => r !== p));
+    nodo.style.transform = `translate(${Math.round(s.x)}px, ${Math.round(s.y)}px)`;
+  }
+
   /** Recoloca los rótulos, solo cuando algo se ha movido. */
   private pintarRotulos(): void {
     if (!this.nombresVisibles || !this.capaRotulos) return;
@@ -1591,6 +1634,10 @@ export class SceneManager implements ISceneApi {
     }
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (this.mesas && soloUnRotulo(h)) {
+      this.pintarRotuloUnico(enMesas!, w, h);
+      return;
+    }
     const v = new THREE.Vector3();
     const enPantalla = (x: number, y: number, z: number): { x: number; y: number } => {
       v.set(x, y, z).project(this.camera);

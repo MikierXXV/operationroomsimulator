@@ -1176,7 +1176,8 @@ html, body {
   backdrop-filter: none;
 }
 /* El panel de juego en modo manos se ancla arriba y sin centrar; el menú no. */
-#hud.modo-manos .hud-panel.hud-menu { top: auto; transform: translateX(-50%); max-height: calc(100dvh - 84px); }
+/* 118: con un historial abierto el menú crece, y no debe llegar a «Créditos» ni a «Usar ratón». */
+#hud.modo-manos .hud-panel.hud-menu { top: auto; transform: translateX(-50%); max-height: calc(100dvh - 118px); }
 /* La cámara vive abajo a la derecha: el menú sigue centrado y deja ese hueco a los dos lados. */
 /* Centrado mientras quepa; si no, se corre a la izquierda lo justo para librar la cámara (200 + 32 px). */
 #app:has(#webcam.active) .hud-panel.hud-menu {
@@ -1260,6 +1261,11 @@ html, body {
 .hud-menu .hud-opcard .hud-jugar-btn span { font-size: 19px; font-weight: 800; color: inherit; }
 .hud-menu .hud-opcard .hud-jugar-btn small { font-size: 14px; font-weight: 600; color: inherit; }
 .hud-jugar .hud-alterno { flex: 1; }
+.hud-menu .hud-opcard .hud-jugar-btn span { white-space: nowrap; }
+/* Menos margen lateral que el resto de botones grandes: en tarjetas de 250 px «▶ Jugar» partía. */
+@media (min-height: 501px) {
+  #hud.en-menu .hud-jugar .hud-btn { padding-left: 8px; padding-right: 8px; }
+}
 .hud-menu .hud-btn.mano-encima { background-color: rgba(51, 209, 201, 0.28); }
 .hud-menu .hud-btn.primary.mano-encima { background-color: var(--accent); filter: brightness(1.2); }
 /* Lo secundario: pequeño, alineado bajo su tarjeta y con diana suficiente para la mano. */
@@ -1281,7 +1287,9 @@ html, body {
 }
 .hud-extra .hud-btn[aria-pressed='true'] { border-color: var(--accent); }
 .hud-extra .hud-historial { flex: 1 1 auto; padding: 0; }
-#hud.en-menu .hud-extra .hud-historial summary { padding: 4px 6px; justify-content: center; }
+/* Con `#hud`: la regla de botones grandes del modo manos les ponía 15 px y 16 de margen, y la fila partía. */
+#hud.en-menu .hud-extra .hud-btn,
+#hud.en-menu .hud-extra .hud-historial summary { padding: 4px 6px; font-size: 12px; justify-content: center; }
 .hud-extra .hud-historial summary { display: flex; align-items: center; gap: 6px; }
 .hud-extra .hud-historial-tabla { background: rgba(6, 14, 18, 0.92); border-radius: 8px; padding: 4px; }
 /* Dianas con las manos. Solo en el menú: en las mesas el HUD conserva la clase y la barra crecía. */
@@ -1290,7 +1298,7 @@ html, body {
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu summary { display: flex; align-items: center; gap: 6px; }
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 48px; }
-#hud.modo-manos.en-menu .hud-credits { top: 98px; padding-top: 0; padding-bottom: 0; }
+#hud.modo-manos.en-menu .hud-credits { top: 66px; padding-top: 0; padding-bottom: 0; }
 /* Los créditos se quedan pequeños; el imán de la mano los alcanza igual. */
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-credits summary { min-height: 40px; }
 /* Pantallas grandes: las tarjetas crecen con ellas. */
@@ -1323,6 +1331,7 @@ html, body {
     width: calc(100vw - 16px);
     max-height: calc(100dvh - 56px);
   }
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-panel.hud-menu { max-height: calc(100dvh - 78px); }
   #app:has(#webcam.active) .hud-panel.hud-menu,
   #app:has(#webcam.active) > #hud.modo-manos.en-menu .hud-panel.hud-menu {
     left: calc(50% + 52px);
@@ -1358,11 +1367,26 @@ html, body {
   #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-jugar .hud-btn { min-height: 56px; }
   .hud-menu .hud-opcard .hud-jugar-btn span { font-size: 16px; }
   .hud-extra { min-height: 44px; gap: 4px; }
-  .hud-extra .hud-btn,
-  .hud-extra .hud-historial summary,
-  #hud.en-menu .hud-extra .hud-historial summary { padding: 2px 4px; font-size: 12px; }
+  #hud.en-menu .hud-extra .hud-btn,
+  #hud.en-menu .hud-extra .hud-historial summary { padding: 2px 4px; }
   #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
   #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 44px; }
+}
+/* Móvil tumbado y estrecho (667): con el dibujo al lado, «Aprender» e «Intermedia» se salían de la tarjeta. */
+@media (max-height: 500px) and (max-width: 720px) {
+  .hud-menu .hud-opcard,
+  #hud.modo-manos.en-menu .hud-opcard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'cab' 'dif' 'marca' 'jugar';
+  }
+  .hud-arte { display: none; }
+  .hud-jugar .hud-alterno { flex: 0 0 auto; }
+  #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-jugar .hud-alterno { padding: 2px 5px; font-size: 13px; }
+  #hud.en-menu .hud-extra .hud-btn,
+  #hud.en-menu .hud-extra .hud-historial summary { padding: 2px 3px; font-size: 11px; }
+  .menu-pista { font-size: 12px; }
+  /* La cabecera en una línea: en dos subía hasta «Usar ratón». */
+  .hud-menu .menu-cab:has(.menu-pista) h2 { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud-menu .hud-opcard { transition: none; }

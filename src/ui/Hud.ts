@@ -379,7 +379,7 @@ export class Hud {
       if (!p) {
         marca.textContent = 'Sin jugar';
       } else {
-        const t = p.bestTimeMs !== null ? ` · ⏱ ${formatTime(p.bestTimeMs)}` : '';
+        const t = p.bestTimeMs !== null ? ` · ⏱\u00a0${formatTime(p.bestTimeMs)}` : '';
         marca.innerHTML = `${p.passed ? '✔' : '★'} Mejor: <b>${p.bestScore}/100</b>${t}`;
       }
 

@@ -1388,6 +1388,23 @@ html, body {
   /* La cabecera en una línea: en dos subía hasta «Usar ratón». */
   .hud-menu .menu-cab:has(.menu-pista) h2 { display: none; }
 }
+/* Con la cámara a un lado las columnas se quedan en 175 px y el nivel 1 (dos modos y tres botones
+   debajo) no cabe: se le da más ancho que a los otros dos, que solo llevan «Jugar» e «Historial». */
+@media (max-height: 500px) and (max-width: 760px) {
+  #app:has(#webcam.active) .hud-menu .hud-oplist { grid-template-columns: minmax(0, 1.36fr) repeat(2, minmax(0, 1fr)); }
+
+  /* Y sin el dibujo al lado, que en las estrechas echaba «Intermedia» fuera de la tarjeta. */
+  #app:has(#webcam.active) .hud-menu .hud-opcard,
+  #app:has(#webcam.active) > #hud.modo-manos.en-menu .hud-opcard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'cab' 'dif' 'marca' 'jugar';
+  }
+  #app:has(#webcam.active) .hud-arte { display: none; }
+}
+/* Con un historial abierto el menú desplaza: la cabecera se queda arriba en vez de salir cortada. */
+@media (min-height: 501px) and (min-width: 641px) {
+  .hud-menu .menu-cab { position: sticky; top: 0; z-index: 2; background: #060e12; }
+}
 @media (prefers-reduced-motion: reduce) {
   .hud-menu .hud-opcard { transition: none; }
   .hud-menu .hud-opcard:hover,
@@ -1413,7 +1430,8 @@ html, body {
   opacity: 0;
 }
 .mesa-aviso.visible { opacity: 1; }
-.letreros { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+/* Por encima de los rótulos y sus guías: una línea que pase por un letrero va por detrás. */
+.letreros { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
 .letrero {
   position: absolute;
   transform: translate(-50%, -50%);

@@ -634,16 +634,17 @@ export function separarRotulos(
       if (c >= coste) return;
       const caja = { x, y, w: r.w, h: r.h };
       // Con aire alrededor: rozarse también se lee como pisarse.
-      const pisa = (p: Rotulo | null): boolean =>
-        p !== null && Math.abs(p.x - x) < (p.w + r.w) / 2 + 4 && y < p.y + p.h + 3 && p.y < y + r.h + 3;
-      if (puestos.some(pisa) || fijos.some(pisa)) return;
+      const pisa = (p: Rotulo | null, aire = 4): boolean =>
+        p !== null && Math.abs(p.x - x) < (p.w + r.w) / 2 + aire && y < p.y + p.h + 3 && p.y < y + r.h + 3;
+      // De los letreros, más lejos: pegado a «Paños», un nombre se lee como parte de él.
+      if (puestos.some((p) => pisa(p)) || fijos.some((f) => pisa(f, 10))) return;
       if (tapando) {
         for (const p of obstaculos) {
           const ancho = Math.min(p.x + p.w / 2, x + r.w / 2) - Math.max(p.x - p.w / 2, x - r.w / 2);
           const alto = Math.min(p.y + p.h, y + r.h) - Math.max(p.y, y);
           if (ancho > 0 && alto > 0) c += 500 + ancho * alto;
         }
-      } else if (obstaculos.some(pisa)) return;
+      } else if (obstaculos.some((p) => pisa(p))) return;
       const guia = guiaDeRotulo(caja, anclas[i]);
       const propia = distancia(guia);
       // Tampoco cruza lo que ya está puesto: el nombre de la pedida o un letrero.

@@ -410,8 +410,9 @@ export class Hud {
     card.title = `${m.especialidad} · Prepara las dos mesas`;
 
     const partes = [
-      m.mejor ? `${m.mejor.aprobado ? '✔' : '★'} Mejor examen: ${m.mejor.nota}/100` : '',
-      m.aprendida ? '✔ Aprendida' : '',
+      // Corta, para que quepa en una línea. Con examen hecho, «Aprendida» sobra: «Jugar» ya abre el examen.
+      m.mejor ? `${m.mejor.aprobado ? '✔' : '★'} Mejor: ${m.mejor.nota}/100` : '',
+      m.aprendida && !m.mejor ? '✔ Aprendida' : '',
       m.antigua !== null && !m.mejor ? `Antes, solo selección: ${m.antigua}` : '',
       m.insignias.length && !m.sinBromas ? `🏅 ${m.insignias.length}` : '',
     ].filter(Boolean);
@@ -456,7 +457,7 @@ export class Hud {
 
     if (m.ultimos.length) {
       const det = el('details', 'hud-historial') as HTMLDetailsElement;
-      det.appendChild(el('summary', '', `Exámenes (${m.ultimos.length})`));
+      det.appendChild(el('summary', '', `Notas (${m.ultimos.length})`));
       const tabla = el('div', 'hud-historial-tabla');
       m.ultimos.forEach((h) => {
         const fila = el('div', `hud-historial-fila ${h.aprobado ? 'ok' : ''}`);

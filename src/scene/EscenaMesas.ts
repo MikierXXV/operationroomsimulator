@@ -393,8 +393,12 @@ export class EscenaMesas {
     p.inclinacion = 0;
     if (apoyada) {
       // Las anillas suben hasta el rodillo y la punta toca el paño.
-      p.inclinacion = Math.atan((RODILLO_R * 2) / Math.max(0.05, p.largo * k));
-      p.y += RODILLO_R;
+      // Las anillas apoyan a 3,5 cm del extremo y el rollo, con sus arrugas, asoma hasta 2,4 radios:
+      // subiendo solo hasta su diámetro quedaban metidas en la tela.
+      const largo = Math.max(0.12, p.largo * k);
+      const alza = (RODILLO_R * 2.4) / (2 - 0.07 / largo);
+      p.inclinacion = Math.atan((alza * 2) / largo);
+      p.y += alza;
     } else {
       const rodillo = this.rodillo();
       const cruza = rodillo && x + p.w / 2 > rodillo.minX && x - p.w / 2 < rodillo.maxX &&

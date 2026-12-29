@@ -600,6 +600,8 @@ html, body {
 
 /* Menú: el anillo va en el borde del botón apuntado. */
 .hand-cursor.en-borde.manteniendo::after { display: none; }
+/* Sobre un botón del menú basta con insinuar el puntero: opaco tapaba letras. */
+.hand-cursor.en-borde { opacity: 0.35; }
 #app:not(.modo-mesas) > #hud.en-menu .mano-encima:is(button, summary) { position: relative; }
 #app:not(.modo-mesas) > #hud.en-menu .mano-encima:is(button, summary)::after {
   content: '';
@@ -608,7 +610,8 @@ html, body {
   padding: 7px;
   border-radius: 16px;
   pointer-events: none;
-  background: conic-gradient(var(--accent-warm) calc(var(--avance, 0) * 1turn), rgba(6, 14, 18, 0.55) 0);
+  /* Arranca con un arco ya visible y sobre una pista clara: el primer tramo no se distinguía. */
+  background: conic-gradient(var(--accent-warm) calc(28deg + var(--avance, 0) * 332deg), rgba(255, 255, 255, 0.32) 0);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -1175,7 +1178,11 @@ html, body {
 /* El panel de juego en modo manos se ancla arriba y sin centrar; el menú no. */
 #hud.modo-manos .hud-panel.hud-menu { top: auto; transform: translateX(-50%); max-height: calc(100dvh - 84px); }
 /* La cámara vive abajo a la derecha: el menú sigue centrado y deja ese hueco a los dos lados. */
-#app:has(#webcam.active) .hud-panel.hud-menu { width: min(980px, calc(100vw - 464px)); }
+/* Centrado mientras quepa; si no, se corre a la izquierda lo justo para librar la cámara (200 + 32 px). */
+#app:has(#webcam.active) .hud-panel.hud-menu {
+  width: min(980px, calc(100vw - 248px));
+  left: min(50%, calc(100% - 232px - min(490px, 50vw - 124px)));
+}
 .menu-cab {
   display: flex;
   flex-wrap: wrap;
@@ -1205,13 +1212,16 @@ html, body {
   gap: 14px;
   padding: 4px 6px;
 }
-.hud-menu .hud-nivel-bloque { justify-content: flex-end; }
+/* Dos filas compartidas por las tres columnas: las tarjetas miden lo mismo tengan lo que tengan
+   debajo, y un historial abierto alarga solo su fila. */
+.hud-menu .hud-nivel-bloque { display: grid; grid-template-columns: minmax(0, 1fr); grid-row: span 2; grid-template-rows: subgrid; row-gap: 4px; }
 .hud-menu .hud-opcard {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'arte' 'cab' 'dif' 'marca' 'jugar';
-  align-content: start;
+  /* Lo que sobre de alto va a la marca: los «Jugar» quedan a la misma altura. */
+  grid-template-rows: auto auto auto 1fr auto;
   justify-items: center;
   text-align: center;
   gap: 6px;
@@ -1253,20 +1263,25 @@ html, body {
 .hud-menu .hud-btn.mano-encima { background-color: rgba(51, 209, 201, 0.28); }
 .hud-menu .hud-btn.primary.mano-encima { background-color: var(--accent); filter: brightness(1.2); }
 /* Lo secundario: pequeño, alineado bajo su tarjeta y con diana suficiente para la mano. */
-.hud-extra { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 6px; min-height: 48px; }
+.hud-extra { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 4px; min-height: 48px; }
+/* Una sola fila del ancho de la tarjeta; el historial abierto baja a la suya. */
+.hud-extra details[open] { flex-basis: 100%; }
+.hud-extra details[open] summary { justify-content: center; }
 .hud-extra .hud-btn,
 .hud-extra .hud-historial summary {
-  flex: none;
+  flex: 1 1 auto;
+  white-space: nowrap;
   min-height: 40px;
-  padding: 4px 12px;
-  font-size: 13px;
+  padding: 4px 6px;
+  font-size: 12px;
   border-radius: 10px;
   border: 1px solid var(--panel-border);
   background: rgba(6, 14, 18, 0.9);
   color: var(--text);
 }
 .hud-extra .hud-btn[aria-pressed='true'] { border-color: var(--accent); }
-.hud-extra .hud-historial { padding: 0; }
+.hud-extra .hud-historial { flex: 1 1 auto; padding: 0; }
+#hud.en-menu .hud-extra .hud-historial summary { padding: 4px 6px; justify-content: center; }
 .hud-extra .hud-historial summary { display: flex; align-items: center; gap: 6px; }
 .hud-extra .hud-historial-tabla { background: rgba(6, 14, 18, 0.92); border-radius: 8px; padding: 4px; }
 /* Dianas con las manos. Solo en el menú: en las mesas el HUD conserva la clase y la barra crecía. */
@@ -1275,7 +1290,7 @@ html, body {
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu summary { display: flex; align-items: center; gap: 6px; }
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 48px; }
-#hud.modo-manos.en-menu .hud-credits { padding-top: 0; padding-bottom: 0; }
+#hud.modo-manos.en-menu .hud-credits { top: 98px; padding-top: 0; padding-bottom: 0; }
 /* Los créditos se quedan pequeños; el imán de la mano los alcanza igual. */
 #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-credits summary { min-height: 40px; }
 /* Pantallas grandes: las tarjetas crecen con ellas. */
@@ -1323,6 +1338,7 @@ html, body {
   #hud.modo-manos.en-menu .hud-opcard {
     grid-template-columns: 56px minmax(0, 1fr);
     grid-template-areas: 'arte cab' 'arte dif' 'marca marca' 'jugar jugar';
+    grid-template-rows: auto auto 1fr auto;
     gap: 3px 6px;
     padding: 6px 8px 8px;
     border-radius: 14px;
@@ -1343,7 +1359,8 @@ html, body {
   .hud-menu .hud-opcard .hud-jugar-btn span { font-size: 16px; }
   .hud-extra { min-height: 44px; gap: 4px; }
   .hud-extra .hud-btn,
-  .hud-extra .hud-historial summary { padding: 2px 8px; font-size: 12px; }
+  .hud-extra .hud-historial summary,
+  #hud.en-menu .hud-extra .hud-historial summary { padding: 2px 4px; font-size: 12px; }
   #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra .hud-btn,
   #app:not(.modo-mesas) > #hud.modo-manos.en-menu .hud-extra summary { min-height: 44px; }
 }
